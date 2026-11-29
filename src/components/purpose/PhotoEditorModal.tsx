@@ -190,17 +190,17 @@ export function PhotoEditorModal({
     drawScene();
   }, [selectedId]);
 
-  // Read file as base64 Data URL so it is 100% reliable
+  // Use memory-efficient Blob Object URL with automatic cleanup to prevent Low Memory issues
   useEffect(() => {
     if (!file) {
       setImgSrc(null);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImgSrc(reader.result as string);
+    const url = URL.createObjectURL(file);
+    setImgSrc(url);
+    return () => {
+      URL.revokeObjectURL(url);
     };
-    reader.readAsDataURL(file);
   }, [file]);
 
   // Focus live text input when opened
@@ -1401,24 +1401,44 @@ export function PhotoEditorModal({
 
     try {
       const img = imgElementRef.current;
-      const offscreen = document.createElement("canvas");
-      offscreen.width = img.naturalWidth || img.width;
-      offscreen.height = img.naturalHeight || img.height;
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
 
-      const ctx = offscreen.getContext("2d");
+      // Cap maximum dimensions to 2048px to prevent GPU/browser "Low memory" crash
+      const MAX_DIM = 2048;
+      let targetW = origW;
+      let targetH = origH;
+      if (Math.max(origW, origH) > MAX_DIM) {
+        const ratio = MAX_DIM / Math.max(origW, origH);
+        targetW = Math.round(origW * ratio);
+        targetH = Math.round(origH * ratio);
+      }
+
+      const offscreen = document.createElement("canvas");
+      offscreen.width = targetW;
+      offscreen.height = targetH;
+
+      const ctx = offscreen.getContext("2d", { alpha: false });
       if (!ctx) throw new Error("Could not initialize export context");
 
-      // Draw original base image
-      ctx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
-      // Draw all annotations at native high-resolution scale (without selection handles)
+      // Draw base image scaled to safe dimensions
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      // Draw all annotations at proportional scale
       for (const ann of annotationsRef.current) {
-        renderItem(ctx, ann, offscreen.width, offscreen.height);
+        renderItem(ctx, ann, targetW, targetH);
       }
 
       offscreen.toBlob(
         (blob) => {
+          // Immediately reclaim canvas graphics memory
+          offscreen.width = 0;
+          offscreen.height = 0;
           setIsProcessing(false);
+
           if (!blob) {
             toast.error("Failed to generate photo");
             return;
@@ -1431,7 +1451,7 @@ export function PhotoEditorModal({
           onSave(editedFile);
         },
         "image/jpeg",
-        0.92
+        0.85
       );
     } catch (err: any) {
       setIsProcessing(false);
