@@ -1080,6 +1080,10 @@ export async function forwardMessage(
   destinations: { type: "user" | "group"; id: string }[],
   message: Message
 ): Promise<void> {
+  if (message.forward_locked && message.sender_id !== me) {
+    throw new Error("This message is locked by the sender and cannot be forwarded.");
+  }
+
   const att: Attachment | null = message.attachment_url && message.attachment_type
     ? {
         url: message.attachment_url,
