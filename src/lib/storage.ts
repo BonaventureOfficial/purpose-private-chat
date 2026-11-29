@@ -160,6 +160,8 @@ export async function updateLocalMessageStatus(
       | "attachment_name"
       | "attachment_key"
       | "attachment_iv"
+      | "forward_locked"
+      | "forwarded"
     >
   >
 ): Promise<LocalMessage | null> {
