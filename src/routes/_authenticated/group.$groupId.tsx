@@ -357,6 +357,7 @@ function GroupChatPage() {
 
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
+  const [lockForNextMessage, setLockForNextMessage] = useState(false);
   const [menuOpenForMessageId, setMenuOpenForMessageId] = useState<string | null>(null);
   const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -533,7 +534,9 @@ function GroupChatPage() {
     }
 
     try {
-      await sendGroupMessage(groupId, text.trim(), replyTo?.id ?? null, att);
+      const currentLock = lockForNextMessage;
+      await sendGroupMessage(groupId, text.trim(), replyTo?.id ?? null, att, { forward_locked: currentLock });
+      setLockForNextMessage(false);
       setText("");
       setStaged(null);
       setReplyTo(null);
@@ -1067,6 +1070,21 @@ function GroupChatPage() {
                 title="Code (`code`)"
               >
                 <CodeIcon className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLockForNextMessage((prev) => !prev)}
+                className={cn(
+                  "flex h-6 items-center gap-1 px-2 rounded-lg transition text-xs font-medium ml-auto select-none",
+                  lockForNextMessage
+                    ? "bg-amber-500/20 text-amber-500 border border-amber-500/30"
+                    : "hover:bg-muted text-muted-foreground"
+                )}
+                title={lockForNextMessage ? "Forwarding will be locked for this message" : "Lock forwarding for this message"}
+              >
+                {lockForNextMessage ? <Lock className="h-3.5 w-3.5 text-amber-500" /> : <Unlock className="h-3.5 w-3.5 text-muted-foreground" />}
+                <span className="text-[10px] hidden sm:inline">{lockForNextMessage ? "Locked" : "Lock"}</span>
               </button>
             </div>
             <div className="flex items-end gap-2">
