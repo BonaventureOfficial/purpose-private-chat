@@ -76,3 +76,84 @@ export async function validateFile(file: File): Promise<FileKind> {
   if ("error" in r) throw new Error(r.error);
   return r.kind;
 }
+/**
+ * Downscales and compresses high-resolution photos (up to 48MP from phone cameras)
+ * to prevent "Low memory" browser crashes, excessive RAM usage, and slow uploads.
+ * Standardizes to max 2048px dimension at 0.85 JPEG quality (same as WhatsApp/Telegram).
+ */
+export async function optimizeImageForMobile(
+  file: File,
+  maxDimension = 2048,
+  quality = 0.85
+): Promise<File> {
+  if (file.type === "image/gif") return file;
+  if (!file.type.startsWith("image/")) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+
+      // If already within safe limits and smaller than 1.5MB, no processing needed
+      if (Math.max(origW, origH) <= maxDimension && file.size <= 1.5 * 1024 * 1024) {
+        resolve(file);
+        return;
+      }
+
+      let targetW = origW;
+      let targetH = origH;
+      if (Math.max(origW, origH) > maxDimension) {
+        const ratio = maxDimension / Math.max(origW, origH);
+        targetW = Math.round(origW * ratio);
+        targetH = Math.round(origH * ratio);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) {
+        canvas.width = 0;
+        canvas.height = 0;
+        resolve(file);
+        return;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      canvas.toBlob(
+        (blob) => {
+          // Free canvas memory immediately
+          canvas.width = 0;
+          canvas.height = 0;
+
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^/.]+$/, "");
+          const optimized = new File([blob], `${baseName}.jpg`, {
+            type: "image/jpeg",
+            lastModified: Date.now(),
+          });
+          resolve(optimized);
+        },
+        "image/jpeg",
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
