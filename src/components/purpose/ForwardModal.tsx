@@ -60,7 +60,23 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
   const [loading, setLoading] = useState(false);
   const [searchingRemote, setSearchingRemote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [resolvedMe, setResolvedMe] = useState<string>(currentUserId || "");
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (currentUserId) {
+      setResolvedMe(currentUserId);
+    } else {
+      void myId().then((id) => id && setResolvedMe(id));
+    }
+  }, [currentUserId]);
+
+  const isLockedForMe = Boolean(
+    message?.forward_locked &&
+    message?.sender_id &&
+    resolvedMe &&
+    message.sender_id !== resolvedMe
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -198,6 +214,10 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
 
   const handleForward = async () => {
     if (!message) return;
+    if (isLockedForMe) {
+      toast.error("This message has been locked by the sender and cannot be forwarded.");
+      return;
+    }
     if (selected.size === 0) {
       toast.error("Please select at least one contact or group");
       return;
@@ -246,6 +266,12 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
             </div>
           ) : (
             <span className="truncate font-medium text-foreground">{message.body}</span>
+          )}
+          {message.forward_locked && (
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+              <Lock className="h-3 w-3" />
+              <span>Forwarding locked by sender</span>
+            </div>
           )}
         </div>
       </div>
@@ -390,10 +416,18 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
           <Button
             type="button"
             onClick={handleForward}
-            disabled={selected.size === 0 || submitting}
-            className="rounded-xl text-xs h-9 px-4 gap-1.5 font-medium"
+            disabled={isLockedForMe || selected.size === 0 || submitting}
+            className={cn(
+              "rounded-xl text-xs h-9 px-4 gap-1.5 font-medium",
+              isLockedForMe && "opacity-60 cursor-not-allowed bg-muted text-muted-foreground"
+            )}
           >
-            {submitting ? (
+            {isLockedForMe ? (
+              <>
+                <Lock className="h-3.5 w-3.5 text-amber-500" />
+                <span>Forwarding Locked</span>
+              </>
+            ) : submitting ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>Forwarding...</span>
