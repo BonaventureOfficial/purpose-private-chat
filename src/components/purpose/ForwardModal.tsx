@@ -73,9 +73,7 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
 
   const isLockedForMe = Boolean(
     message?.forward_locked &&
-    message?.sender_id &&
-    resolvedMe &&
-    message.sender_id !== resolvedMe
+    (resolvedMe && message?.sender_id ? message.sender_id !== resolvedMe : true)
   );
 
   useEffect(() => {
@@ -268,9 +266,9 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
             <span className="truncate font-medium text-foreground">{message.body}</span>
           )}
           {message.forward_locked && (
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
-              <Lock className="h-3 w-3" />
-              <span>Forwarding locked by sender</span>
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400 font-semibold bg-red-500/10 px-2.5 py-1.5 rounded-lg border border-red-500/25">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-red-500" />
+              <span>Forwarding has been locked by the sender</span>
             </div>
           )}
         </div>
@@ -418,14 +416,16 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
             onClick={handleForward}
             disabled={isLockedForMe || selected.size === 0 || submitting}
             className={cn(
-              "rounded-xl text-xs h-9 px-4 gap-1.5 font-medium",
-              isLockedForMe && "opacity-60 cursor-not-allowed bg-muted text-muted-foreground"
+              "rounded-xl text-xs h-9 px-4 gap-1.5 font-semibold",
+              isLockedForMe
+                ? "bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/40 cursor-not-allowed opacity-90 pointer-events-none select-none shadow-none"
+                : "bg-primary text-primary-foreground"
             )}
           >
             {isLockedForMe ? (
               <>
-                <Lock className="h-3.5 w-3.5 text-amber-500" />
-                <span>Forwarding Locked</span>
+                <Lock className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+                <span>Forward Locked</span>
               </>
             ) : submitting ? (
               <>
