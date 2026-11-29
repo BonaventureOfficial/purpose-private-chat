@@ -50,7 +50,7 @@ import {
   type PublicProfile,
 } from "@/lib/chat";
 import { cn } from "@/lib/utils";
-import { uploadMedia, validateFile, type FileKind } from "@/lib/media";
+import { uploadMedia, validateFile, optimizeImageForMobile, type FileKind } from "@/lib/media";
 import {
   encryptAttachment,
   downloadAndDecryptMedia,
@@ -487,7 +487,8 @@ function ChatPage() {
     try {
       const kind = await validateFile(file);
       if (kind === "image") {
-        setPhotoToEdit(file);
+        const safeImage = await optimizeImageForMobile(file);
+        setPhotoToEdit(safeImage);
         setIsPhotoEditorOpen(true);
       } else {
         setStaged({ file, kind });
