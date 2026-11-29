@@ -883,12 +883,14 @@ function ChatPage() {
                         <span
                           title="Forwarding locked by sender"
                           className={cn(
-                            "inline-flex items-center gap-0.5 text-[10px] ml-1 font-semibold px-1.5 py-0.5 rounded-full shadow-xs",
-                            mine ? "bg-black/25 text-primary-foreground" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            "inline-flex items-center gap-1 text-[10px] ml-1.5 font-bold px-2 py-0.5 rounded-full shadow-xs border",
+                            mine
+                              ? "bg-black/30 text-primary-foreground border-white/20"
+                              : "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30"
                           )}
                         >
                           <Lock className="h-2.5 w-2.5 inline" />
-                          <span>Locked</span>
+                          <span>Forward Locked</span>
                         </span>
                       )}
                       {mine && <Ticks sending={awaitingDelivery} read={!isPending && !!m.read_at} />}
@@ -940,8 +942,12 @@ function ChatPage() {
                             </DropdownMenuItem>
                           </>
                         ) : m.forward_locked ? (
-                          <DropdownMenuItem disabled className="opacity-60 cursor-not-allowed text-muted-foreground">
-                            <Lock className="h-4 w-4 text-amber-500" /> Forwarding locked
+                          <DropdownMenuItem
+                            disabled
+                            className="bg-red-500/15 text-red-600 dark:text-red-400 font-semibold cursor-not-allowed pointer-events-none select-none flex items-center gap-2 border border-red-500/30 rounded-lg mx-1 my-0.5"
+                          >
+                            <Lock className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
+                            <span>Forward (Locked)</span>
                           </DropdownMenuItem>
                         ) : (
                           <DropdownMenuItem onSelect={() => setForwardingMessage(m)}>
