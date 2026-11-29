@@ -383,6 +383,7 @@ export async function decryptAttachment(
   return new Blob([plaintextBuffer], { type: mimeType });
 }
 
+const MAX_CACHED_MEDIA = 25;
 const decryptedMediaCache = new Map<string, string>();
 
 export function getCachedDecryptedMedia(url: string): string | undefined {
@@ -390,6 +391,15 @@ export function getCachedDecryptedMedia(url: string): string | undefined {
 }
 
 export function cacheDecryptedMedia(url: string, blobUrl: string): void {
+  // Evict oldest blob URLs to prevent unbounded RAM growth on mobile
+  if (decryptedMediaCache.size >= MAX_CACHED_MEDIA) {
+    const oldestKey = decryptedMediaCache.keys().next().value;
+    if (oldestKey) {
+      const oldBlob = decryptedMediaCache.get(oldestKey);
+      if (oldBlob) URL.revokeObjectURL(oldBlob);
+      decryptedMediaCache.delete(oldestKey);
+    }
+  }
   decryptedMediaCache.set(url, blobUrl);
 }
 
