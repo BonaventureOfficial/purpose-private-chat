@@ -340,6 +340,7 @@ function ChatPage() {
   }, [stagedPreviewUrl]);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
+  const [lockForNextMessage, setLockForNextMessage] = useState(false);
   const [menuOpenForMessageId, setMenuOpenForMessageId] = useState<string | null>(null);
   const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -584,6 +585,7 @@ function ChatPage() {
 
     const currentText = text.trim();
     const tempId = `pending-${Date.now()}`;
+    const currentLock = lockForNextMessage;
     const optimistic: Message = {
       id: tempId,
       sender_id: me,
@@ -600,6 +602,7 @@ function ChatPage() {
       edited_at: null,
       deleted_at: null,
       recipient_hidden: false,
+      forward_locked: currentLock,
     };
 
     setPending((p) => [...p, optimistic]);
@@ -609,7 +612,8 @@ function ChatPage() {
     setReplyTo(null);
 
     try {
-      const real = await sendMessage(me, userId, currentText, activeReply?.id ?? null, att);
+      const real = await sendMessage(me, userId, currentText, activeReply?.id ?? null, att, { forward_locked: currentLock });
+      setLockForNextMessage(false);
       setPending((p) => p.filter((x) => x.id !== tempId));
       setMsgs((m) => (m.some((x) => x.id === real.id) ? m : [...m, real]));
     } catch (e) {
@@ -1122,6 +1126,21 @@ function ChatPage() {
             title="Code (`code`)"
           >
             <CodeIcon className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLockForNextMessage((prev) => !prev)}
+            className={cn(
+              "flex h-6 items-center gap-1 px-2 rounded-lg transition text-xs font-medium ml-auto select-none",
+              lockForNextMessage
+                ? "bg-amber-500/20 text-amber-500 border border-amber-500/30"
+                : "hover:bg-muted text-muted-foreground"
+            )}
+            title={lockForNextMessage ? "Forwarding will be locked for this message" : "Lock forwarding for this message"}
+          >
+            {lockForNextMessage ? <Lock className="h-3.5 w-3.5 text-amber-500" /> : <Unlock className="h-3.5 w-3.5" />}
+            <span className="text-[10px] hidden sm:inline">{lockForNextMessage ? "Locked" : "Lock"}</span>
           </button>
         </div>
 
