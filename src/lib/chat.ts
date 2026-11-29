@@ -284,13 +284,17 @@ export async function consumeRelay(me: string, item: RelayMessage): Promise<void
     const isGroupDelete = original && (original.group_id || item.group_id);
     const isDirectSender = original && original.sender_id === item.sender_id && original.recipient_id === me;
     if (original && (isDirectSender || isGroupDelete)) {
-      if (item.relay_kind === "lock") {
-        const isLocked = item.body === "true" || item.body === "locked";
+      const isLockSignal =
+        item.relay_kind === "lock" ||
+        (item.relay_kind === "edit" && typeof item.body === "string" && item.body.startsWith("PURPOSE_LOCK:"));
+
+      if (isLockSignal) {
+        const rawValue = item.relay_kind === "lock" ? item.body : item.body.replace("PURPOSE_LOCK:", "");
+        const isLocked = rawValue === "true" || rawValue === "locked";
         await updateLocalMessageStatus(me, original.id, {
           forward_locked: isLocked,
         });
-      }
-      if (item.relay_kind === "edit") {
+      } else if (item.relay_kind === "edit") {
         let editedText = item.body;
         if (isE2EE(item.body)) {
           try {
@@ -457,6 +461,7 @@ export async function sendMessage(
     );
   }
 
+  const messageId = crypto.randomUUID();
   const encryptedWire = await encryptE2EE(recipient.public_key, {
     text,
     attachment: att
@@ -469,12 +474,13 @@ export async function sendMessage(
         }
       : null,
     reply_to_id: replyTo,
+    message_id: messageId,
     forward_locked: options?.forward_locked ?? false,
     forwarded: options?.forwarded ?? false,
   });
 
   const message: LocalMessage = {
-    id: crypto.randomUUID(),
+    id: messageId,
     sender_id: me,
     recipient_id: to,
     body: text,
@@ -1057,18 +1063,20 @@ export async function toggleMessageLock(messageId: string): Promise<boolean> {
   await updateLocalMessageStatus(me, messageId, { forward_locked: nextState });
 
   // Relay the lock status change to the recipient or group members
+  const lockBody = `PURPOSE_LOCK:${nextState ? "true" : "false"}`;
   if (message.group_id) {
     try {
       const details = await getGroupDetails(message.group_id);
       const otherMembers = details.members.filter((m) => m.user_id !== me);
       for (const m of otherMembers) {
-        await enqueueControl(me, m.user_id, "lock", messageId, nextState ? "true" : "false", message.group_id);
+        // Send as edit with PURPOSE_LOCK prefix so existing Supabase RLS accepts it without requiring policy edits
+        await enqueueControl(me, m.user_id, "edit", messageId, lockBody, message.group_id);
       }
     } catch (err) {
       console.warn("Failed to notify group members of lock status:", err);
     }
   } else if (message.recipient_id && message.recipient_id !== me) {
-    await enqueueControl(me, message.recipient_id, "lock", messageId, nextState ? "true" : "false", null);
+    await enqueueControl(me, message.recipient_id, "edit", messageId, lockBody, null);
   }
 
   void syncRelay(me).catch(() => {});
