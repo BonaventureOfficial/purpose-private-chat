@@ -896,7 +896,7 @@ function GroupChatPage() {
             <div>
               <div className="flex items-center gap-1.5">
                 <h2 className="text-sm font-bold leading-tight">{group?.name || "Group"}</h2>
-                {isOwner && <Crown className="h-3.5 w-3.5 text-amber-500" title="You are the Owner" />}
+                {isOwner && <span title="You are the Owner"><Crown className="h-3.5 w-3.5 text-amber-500" /></span>}
               </div>
               <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <Lock className="h-3 w-3 text-emerald-500" />
