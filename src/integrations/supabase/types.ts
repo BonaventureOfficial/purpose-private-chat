@@ -101,6 +101,10 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           only_admins_can_send: boolean
+          only_admins_can_send_media?: boolean
+          only_admins_can_send_links?: boolean
+          who_can_add_members?: string
+          invite_code?: string | null
           created_by: string
           id: string
           name: string
@@ -110,6 +114,10 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           only_admins_can_send?: boolean
+          only_admins_can_send_media?: boolean
+          only_admins_can_send_links?: boolean
+          who_can_add_members?: string
+          invite_code?: string | null
           created_by: string
           id?: string
           name: string
@@ -119,6 +127,10 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           only_admins_can_send?: boolean
+          only_admins_can_send_media?: boolean
+          only_admins_can_send_links?: boolean
+          who_can_add_members?: string
+          invite_code?: string | null
           created_by?: string
           id?: string
           name?: string
@@ -137,6 +149,8 @@ export type Database = {
       group_members: {
         Row: {
           can_send: boolean
+          can_send_media?: boolean
+          can_send_links?: boolean
           group_id: string
           joined_at: string
           role: string
@@ -144,6 +158,8 @@ export type Database = {
         }
         Insert: {
           can_send?: boolean
+          can_send_media?: boolean
+          can_send_links?: boolean
           group_id: string
           joined_at?: string
           role?: string
@@ -151,6 +167,8 @@ export type Database = {
         }
         Update: {
           can_send?: boolean
+          can_send_media?: boolean
+          can_send_links?: boolean
           group_id?: string
           joined_at?: string
           role?: string
@@ -205,6 +223,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_group_preview_by_invite: {
+        Args: { p_code: string }
+        Returns: Json
+      }
+      join_group_by_invite: {
+        Args: { p_code: string }
+        Returns: Json
+      }
       acknowledge_relay: { Args: { item_id: string }; Returns: undefined }
       get_public_profiles: {
         Args: { ids: string[] }
