@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Palette, Search, Users, Plus, Check, Loader2, MessageSquare, Settings } from "lucide-react";
+import { Palette, Search, Users, Plus, Check, Loader2, MessageSquare, Settings, Camera, Link2, Share2, LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppShell, useBackground } from "@/components/purpose/AppShell";
 import { Logo } from "@/components/purpose/Logo";
@@ -20,11 +20,14 @@ import {
   createGroup,
   myId,
   searchPeople,
+  getGroupByInviteCode,
+  joinGroupByInviteCode,
   type Conversation,
   type GroupSummary,
   type PublicProfile,
 } from "@/lib/chat";
 import { cn } from "@/lib/utils";
+import { uploadMedia, optimizeImageForMobile } from "@/lib/media";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/home")({
@@ -221,6 +224,35 @@ function HomePage() {
     return () => clearTimeout(t);
   }, [q]);
 
+  // Check for invite link code in URL (?join=code)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const joinCode = params.get("join");
+    if (!joinCode) return;
+
+    let active = true;
+    void getGroupByInviteCode(joinCode).then((res) => {
+      if (!active || !res.found || !res.id) return;
+      if (res.already_member) {
+        void navigate({ to: `/group/${res.id}` as any });
+      } else {
+        setJoinPreview({
+          id: res.id,
+          name: res.name || "Group",
+          avatar_url: res.avatar_url,
+          member_count: res.member_count ?? 1,
+          code: joinCode,
+        });
+        setJoinModalOpen(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!createOpen) return;
     const t = setTimeout(() => {
@@ -228,6 +260,22 @@ function HomePage() {
     }, 250);
     return () => clearTimeout(t);
   }, [groupSearchQuery, createOpen]);
+
+  const handleGroupAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingGroupAvatar(true);
+      const opt = await optimizeImageForMobile(file);
+      const url = await uploadMedia(opt, "media");
+      setGroupAvatarUrl(url);
+      toast.success("Group photo ready!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload group photo");
+    } finally {
+      setUploadingGroupAvatar(false);
+    }
+  };
 
   const handleCreateGroup = async () => {
     if (!groupName.trim()) {
@@ -240,10 +288,11 @@ function HomePage() {
     }
     setCreating(true);
     try {
-      const newGroupId = await createGroup(groupName.trim(), selectedMembers);
+      const newGroupId = await createGroup(groupName.trim(), selectedMembers, groupAvatarUrl);
       toast.success("Group created successfully!");
       setCreateOpen(false);
       setGroupName("");
+      setGroupAvatarUrl(null);
       setSelectedMembers([]);
       if (me) {
         const myGroups = await listMyGroups(me);
@@ -254,6 +303,60 @@ function HomePage() {
       toast.error(err?.message || "Failed to create group");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleJoinByInput = async () => {
+    let code = inviteInput.trim();
+    if (!code) {
+      toast.error("Please enter an invite link or code");
+      return;
+    }
+    if (code.includes("join=")) {
+      code = code.split("join=")[1]?.split("&")[0] || code;
+    } else if (code.includes("/")) {
+      code = code.split("/").pop() || code;
+    }
+    setJoining(true);
+    try {
+      const groupId = await joinGroupByInviteCode(code);
+      toast.success("Joined group successfully!");
+      setCreateOpen(false);
+      setInviteInput("");
+      if (me) {
+        const myGroups = await listMyGroups(me);
+        setGroups(myGroups);
+      }
+      await navigate({ to: `/group/${groupId}` as any });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to join group");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleConfirmJoinUrl = async () => {
+    if (!joinPreview) return;
+    setJoiningFromUrl(true);
+    try {
+      const groupId = await joinGroupByInviteCode(joinPreview.code);
+      toast.success("Joined group successfully!");
+      setJoinModalOpen(false);
+      if (me) {
+        const myGroups = await listMyGroups(me);
+        setGroups(myGroups);
+      }
+      // Remove ?join= query param from URL without reload
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("join");
+        window.history.replaceState({}, "", url.toString());
+      }
+      await navigate({ to: `/group/${groupId}` as any });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to join group");
+    } finally {
+      setJoiningFromUrl(false);
     }
   };
 
@@ -295,83 +398,155 @@ function HomePage() {
             </DialogTrigger>
             <DialogContent className="max-w-md rounded-2xl">
               <DialogHeader>
-                <DialogTitle className="text-lg font-bold">New Group</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4 py-2">
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Group Name</label>
-                  <Input
-                    value={groupName}
-                    onChange={(e) => setGroupName(e.target.value)}
-                    placeholder="e.g. Project Team, Family..."
-                    className="mt-1.5 rounded-xl"
-                    maxLength={100}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground">
-                    Add Members ({selectedMembers.length} selected)
-                  </label>
-                  <Input
-                    value={groupSearchQuery}
-                    onChange={(e) => setGroupSearchQuery(e.target.value)}
-                    placeholder="Search people to add..."
-                    className="mt-1.5 rounded-xl text-sm"
-                  />
-                  <div className="mt-2 max-h-48 overflow-y-auto space-y-1">
-                    {candidatePeople.map((p) => {
-                      const isSelected = selectedMembers.includes(p.id);
-                      return (
-                        <div
-                          key={p.id}
-                          onClick={() => toggleSelectMember(p.id)}
-                          className={cn(
-                            "flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors",
-                            isSelected ? "bg-primary/10 border border-primary/30" : "hover:bg-secondary/60"
-                          )}
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary overflow-hidden shrink-0 ring-1 ring-border">
-                              {p.avatar_url ? (
-                                <img
-                                  src={p.avatar_url}
-                                  alt={p.username}
-                                  className="h-full w-full rounded-full object-cover"
-                                />
-                              ) : (
-                                p.username[0]?.toUpperCase()
-                              )}
-                            </div>
-                            <span className="text-sm font-medium">{p.username}</span>
-                          </div>
-                          <div
-                            className={cn(
-                              "h-5 w-5 rounded-full flex items-center justify-center border",
-                              isSelected ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/40"
-                            )}
-                          >
-                            {isSelected && <Check className="h-3 w-3" />}
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {candidatePeople.length === 0 && (
-                      <p className="py-4 text-center text-xs text-muted-foreground">
-                        {groupSearchQuery ? "No contacts found" : "Type a username above to find members"}
-                      </p>
-                    )}
+                <div className="flex items-center justify-between border-b pb-2">
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant={groupDialogTab === "create" ? "default" : "ghost"}
+                      onClick={() => setGroupDialogTab("create")}
+                      className="rounded-xl text-xs font-semibold"
+                    >
+                      Create Group
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={groupDialogTab === "join" ? "default" : "ghost"}
+                      onClick={() => setGroupDialogTab("join")}
+                      className="rounded-xl text-xs font-semibold"
+                    >
+                      <Link2 className="h-3.5 w-3.5 mr-1" /> Join via Link
+                    </Button>
                   </div>
                 </div>
-              </div>
-              <DialogFooter>
-                <Button
-                  onClick={handleCreateGroup}
-                  disabled={creating || !groupName.trim() || selectedMembers.length === 0}
-                  className="w-full rounded-xl"
-                >
-                  {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Create Group"}
-                </Button>
-              </DialogFooter>
+              </DialogHeader>
+
+              {groupDialogTab === "create" ? (
+                <div className="space-y-4 py-2">
+                  {/* Group Photo & Name */}
+                  <div className="flex items-center gap-3">
+                    <div
+                      onClick={() => groupAvatarInputRef.current?.click()}
+                      className="relative h-14 w-14 rounded-full overflow-hidden ring-2 ring-primary/30 flex items-center justify-center bg-primary/10 text-primary cursor-pointer hover:opacity-90 shrink-0 shadow-xs"
+                      title="Upload group photo"
+                    >
+                      {groupAvatarUrl ? (
+                        <img src={groupAvatarUrl} alt="Group avatar" className="h-full w-full object-cover" />
+                      ) : uploadingGroupAvatar ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Camera className="h-6 w-6 text-primary" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <label className="text-xs font-semibold text-muted-foreground">Group Name</label>
+                      <Input
+                        value={groupName}
+                        onChange={(e) => setGroupName(e.target.value)}
+                        placeholder="e.g. Project Team, Family..."
+                        className="mt-1 rounded-xl"
+                        maxLength={100}
+                      />
+                    </div>
+                    <input
+                      ref={groupAvatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleGroupAvatarSelect}
+                    />
+                  </div>
+
+                  {/* Add Members */}
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      Add Members ({selectedMembers.length} selected)
+                    </label>
+                    <Input
+                      value={groupSearchQuery}
+                      onChange={(e) => setGroupSearchQuery(e.target.value)}
+                      placeholder="Search people to add..."
+                      className="mt-1.5 rounded-xl text-sm"
+                    />
+                    <div className="mt-2 max-h-48 overflow-y-auto space-y-1">
+                      {candidatePeople.map((p) => {
+                        const isSelected = selectedMembers.includes(p.id);
+                        return (
+                          <div
+                            key={p.id}
+                            onClick={() => toggleSelectMember(p.id)}
+                            className={cn(
+                              "flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors",
+                              isSelected ? "bg-primary/10 border border-primary/30" : "hover:bg-secondary/60"
+                            )}
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary overflow-hidden shrink-0 ring-1 ring-border">
+                                {p.avatar_url ? (
+                                  <img
+                                    src={p.avatar_url}
+                                    alt={p.username}
+                                    className="h-full w-full rounded-full object-cover"
+                                  />
+                                ) : (
+                                  p.username[0]?.toUpperCase()
+                                )}
+                              </div>
+                              <span className="text-sm font-medium">{p.username}</span>
+                            </div>
+                            <div
+                              className={cn(
+                                "h-5 w-5 rounded-full flex items-center justify-center border",
+                                isSelected ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/40"
+                              )}
+                            >
+                              {isSelected && <Check className="h-3 w-3" />}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {candidatePeople.length === 0 && (
+                        <p className="py-4 text-center text-xs text-muted-foreground">
+                          {groupSearchQuery ? "No contacts found" : "Type a username above to find members"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button
+                      onClick={handleCreateGroup}
+                      disabled={creating || !groupName.trim() || selectedMembers.length === 0}
+                      className="w-full rounded-xl"
+                    >
+                      {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Create Group"}
+                    </Button>
+                  </DialogFooter>
+                </div>
+              ) : (
+                <div className="space-y-4 py-3">
+                  <div className="p-3 rounded-2xl bg-secondary/30 space-y-2">
+                    <p className="text-xs font-semibold text-foreground">Have an invite link or code?</p>
+                    <p className="text-xs text-muted-foreground">
+                      Paste the link or 12-character code shared by the group admin to join instantly.
+                    </p>
+                    <Input
+                      value={inviteInput}
+                      onChange={(e) => setInviteInput(e.target.value)}
+                      placeholder="e.g. https://purpose.../home?join=xyz or xyz"
+                      className="rounded-xl text-sm mt-1"
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      onClick={handleJoinByInput}
+                      disabled={joining || !inviteInput.trim()}
+                      className="w-full rounded-xl"
+                    >
+                      {joining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Join Group"}
+                    </Button>
+                  </DialogFooter>
+                </div>
+              )}
             </DialogContent>
           </Dialog>
 
