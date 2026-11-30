@@ -85,6 +85,16 @@ export type GroupMember = {
   profile: PublicProfile;
 };
 
+export interface GroupMemberWithProfile {
+  user_id: string;
+  role: "admin" | "member";
+  can_send: boolean;
+  can_send_media: boolean;
+  can_send_links: boolean;
+  joined_at: string;
+  profile: PublicProfile;
+}
+
 export interface GroupDetails {
   id: string;
   name: string;
@@ -92,11 +102,18 @@ export interface GroupDetails {
   created_by: string;
   created_at: string;
   updated_at?: string;
+  invite_code?: string | null;
+  who_can_add_members: "everyone" | "admins";
   only_admins_can_send: boolean;
+  only_admins_can_send_media: boolean;
+  only_admins_can_send_links: boolean;
   members: GroupMemberWithProfile[];
   myRole: "admin" | "member";
   isOwner: boolean;
   canSend: boolean;
+  canSendMedia: boolean;
+  canSendLinks: boolean;
+  canInvite: boolean;
 }
 
 export const MESSAGE_MAX = 4000;
@@ -599,15 +616,7 @@ export async function deleteMessage(message: Message, me: string) {
 // GROUPS FUNCTIONS (E2EE PAIRWISE BROADCAST & OWNER SUPERPOWERS)
 // ====================================================================
 
-export interface GroupMemberWithProfile {
-  user_id: string;
-  role: "admin" | "member";
-  can_send: boolean;
-  joined_at: string;
-  profile: PublicProfile;
-}
-
-// GroupDetails definition unified above
+// GroupMemberWithProfile & GroupDetails definitions unified above
 
 
 export async function listMyGroups(me: string): Promise<GroupSummary[]> {
@@ -743,7 +752,7 @@ export async function getGroupDetails(groupId: string): Promise<GroupDetails> {
 
   const { data: group, error: groupErr } = await supabase
     .from("groups")
-    .select("id, name, avatar_url, created_by, created_at, only_admins_can_send")
+    .select("id, name, avatar_url, created_by, created_at, updated_at, only_admins_can_send, only_admins_can_send_media, only_admins_can_send_links, who_can_add_members, invite_code")
     .eq("id", groupId)
     .single();
 
@@ -753,7 +762,7 @@ export async function getGroupDetails(groupId: string): Promise<GroupDetails> {
 
   const { data: members, error: membersErr } = await supabase
     .from("group_members")
-    .select("user_id, role, can_send, joined_at, profiles(id, username, avatar_url, public_key)")
+    .select("user_id, role, can_send, can_send_media, can_send_links, joined_at, profiles(id, username, avatar_url, public_key)")
     .eq("group_id", groupId);
 
   if (membersErr || !members) {
@@ -764,6 +773,8 @@ export async function getGroupDetails(groupId: string): Promise<GroupDetails> {
     user_id: m.user_id,
     role: (m.role as "admin" | "member") || "member",
     can_send: m.can_send !== false,
+    can_send_media: m.can_send_media !== false,
+    can_send_links: m.can_send_links !== false,
     joined_at: m.joined_at,
     profile: {
       id: m.profiles.id,
@@ -778,9 +789,15 @@ export async function getGroupDetails(groupId: string): Promise<GroupDetails> {
   const isOwner = group.created_by === me;
   const isMuted = myMember ? myMember.can_send === false : false;
   const onlyAdmins = Boolean((group as any).only_admins_can_send);
+  const onlyAdminsMedia = Boolean((group as any).only_admins_can_send_media);
+  const onlyAdminsLinks = Boolean((group as any).only_admins_can_send_links);
+  const whoCanAdd = ((group as any).who_can_add_members as "everyone" | "admins") || "admins";
 
   // Owner can always send. Otherwise must not be muted, and if onlyAdmins is active, must be admin.
   const canSend = isOwner || (!isMuted && (!onlyAdmins || myRole === "admin"));
+  const canSendMedia = canSend && (isOwner || ((myMember?.can_send_media !== false) && (!onlyAdminsMedia || myRole === "admin")));
+  const canSendLinks = canSend && (isOwner || ((myMember?.can_send_links !== false) && (!onlyAdminsLinks || myRole === "admin")));
+  const canInvite = isOwner || myRole === "admin" || whoCanAdd === "everyone";
 
   return {
     id: group.id,
@@ -788,11 +805,19 @@ export async function getGroupDetails(groupId: string): Promise<GroupDetails> {
     avatar_url: group.avatar_url,
     created_by: group.created_by,
     created_at: group.created_at,
+    updated_at: group.updated_at,
+    invite_code: (group as any).invite_code || null,
+    who_can_add_members: whoCanAdd,
     only_admins_can_send: onlyAdmins,
+    only_admins_can_send_media: onlyAdminsMedia,
+    only_admins_can_send_links: onlyAdminsLinks,
     members: formattedMembers,
     myRole,
     isOwner,
     canSend,
+    canSendMedia,
+    canSendLinks,
+    canInvite,
   };
 }
 
@@ -843,6 +868,256 @@ export async function setMemberCanSend(
 /**
  * Owner only: Toggle restriction to allow only admins to send messages
  */
+export async function updateGroupAvatar(
+  groupId: string,
+  avatarUrl: string | null
+): Promise<void> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const { error } = await supabase
+    .from("groups")
+    .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() } as any)
+    .eq("id", groupId);
+
+  if (error) throw new Error(error.message);
+
+  const local = await getLocalGroup(me, groupId);
+  if (local) {
+    await saveLocalGroup(me, {
+      ...local,
+      avatar_url: avatarUrl,
+      updated_at: new Date().toISOString(),
+    });
+  }
+}
+
+export async function getGroupInviteLink(groupId: string): Promise<string> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const { data: group, error } = await supabase
+    .from("groups")
+    .select("invite_code")
+    .eq("id", groupId)
+    .single();
+
+  if (error || !group) throw new Error(error?.message || "Group not found.");
+
+  let code = (group as any).invite_code;
+  if (!code) {
+    code = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 6);
+    await supabase.from("groups").update({ invite_code: code } as any).eq("id", groupId);
+  }
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://purpose.livingfellowship2026.com";
+  return `${origin}/home?join=${code}`;
+}
+
+export async function resetGroupInviteCode(groupId: string): Promise<string> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const newCode = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 6);
+  const { error } = await supabase
+    .from("groups")
+    .update({ invite_code: newCode, updated_at: new Date().toISOString() } as any)
+    .eq("id", groupId);
+
+  if (error) throw new Error(error.message);
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://purpose.livingfellowship2026.com";
+  return `${origin}/home?join=${newCode}`;
+}
+
+export interface GroupInvitePreview {
+  found: boolean;
+  id?: string;
+  name?: string;
+  avatar_url?: string | null;
+  member_count?: number;
+  already_member?: boolean;
+  who_can_add_members?: string;
+}
+
+export async function getGroupByInviteCode(code: string): Promise<GroupInvitePreview> {
+  const cleanCode = code.trim();
+  if (!cleanCode) return { found: false };
+
+  try {
+    const { data, error } = await (supabase.rpc as any)("get_group_preview_by_invite", {
+      p_code: cleanCode,
+    });
+
+    if (!error && data) {
+      return data as GroupInvitePreview;
+    }
+  } catch {}
+
+  // Fallback direct query if RPC is not deployed yet
+  const { data: grp } = await supabase
+    .from("groups")
+    .select("id, name, avatar_url, who_can_add_members")
+    .eq("invite_code" as any, cleanCode)
+    .maybeSingle();
+
+  if (!grp) return { found: false };
+  return {
+    found: true,
+    id: grp.id,
+    name: grp.name,
+    avatar_url: grp.avatar_url,
+    member_count: 1,
+    already_member: false,
+    who_can_add_members: (grp as any).who_can_add_members || "admins",
+  };
+}
+
+export async function joinGroupByInviteCode(code: string): Promise<string> {
+  const cleanCode = code.trim();
+  if (!cleanCode) throw new Error("Invite code is required.");
+
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in to join a group.");
+
+  await ensureMyE2EEKeys(me);
+
+  try {
+    const { data, error } = await (supabase.rpc as any)("join_group_by_invite", {
+      p_code: cleanCode,
+    });
+
+    if (!error && data) {
+      const result = data as any;
+      if (result.group_id) {
+        const groupId = result.group_id;
+        const { data: groupData } = await supabase
+          .from("groups")
+          .select("id, name, avatar_url, created_by, created_at, updated_at")
+          .eq("id", groupId)
+          .single();
+
+        if (groupData) {
+          await saveLocalGroup(me, {
+            id: groupData.id,
+            name: groupData.name,
+            avatar_url: groupData.avatar_url,
+            created_by: groupData.created_by,
+            created_at: groupData.created_at || new Date().toISOString(),
+            updated_at: groupData.updated_at || new Date().toISOString(),
+            role: "member",
+          });
+        }
+        return groupId;
+      }
+    }
+  } catch {}
+
+  // Fallback if RPC not yet run: manual insert
+  const { data: grp, error: grpErr } = await supabase
+    .from("groups")
+    .select("id, name, avatar_url, created_by, created_at, updated_at, who_can_add_members")
+    .eq("invite_code" as any, cleanCode)
+    .single();
+
+  if (grpErr || !grp) throw new Error("Invalid invite code.");
+
+  const { error: insErr } = await supabase
+    .from("group_members")
+    .insert({
+      group_id: grp.id,
+      user_id: me,
+      role: "member",
+      can_send: true,
+      can_send_media: true,
+      can_send_links: true,
+    } as any);
+
+  if (insErr && !insErr.message.includes("duplicate")) {
+    throw new Error(insErr.message);
+  }
+
+  await saveLocalGroup(me, {
+    id: grp.id,
+    name: grp.name,
+    avatar_url: grp.avatar_url,
+    created_by: grp.created_by,
+    created_at: grp.created_at || new Date().toISOString(),
+    updated_at: grp.updated_at || new Date().toISOString(),
+    role: "member",
+  });
+
+  return grp.id;
+}
+
+export async function setGroupPermissions(
+  groupId: string,
+  permissions: {
+    who_can_add_members?: "everyone" | "admins";
+    only_admins_can_send_media?: boolean;
+    only_admins_can_send_links?: boolean;
+    only_admins_can_send?: boolean;
+  }
+): Promise<void> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const updatePayload: any = { updated_at: new Date().toISOString() };
+  if (permissions.who_can_add_members !== undefined) {
+    updatePayload.who_can_add_members = permissions.who_can_add_members;
+  }
+  if (permissions.only_admins_can_send_media !== undefined) {
+    updatePayload.only_admins_can_send_media = permissions.only_admins_can_send_media;
+  }
+  if (permissions.only_admins_can_send_links !== undefined) {
+    updatePayload.only_admins_can_send_links = permissions.only_admins_can_send_links;
+  }
+  if (permissions.only_admins_can_send !== undefined) {
+    updatePayload.only_admins_can_send = permissions.only_admins_can_send;
+  }
+
+  const { error } = await supabase
+    .from("groups")
+    .update(updatePayload)
+    .eq("id", groupId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function setMemberMediaPermission(
+  groupId: string,
+  targetUserId: string,
+  canSendMedia: boolean
+): Promise<void> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const { error } = await supabase
+    .from("group_members")
+    .update({ can_send_media: canSendMedia } as any)
+    .eq("group_id", groupId)
+    .eq("user_id", targetUserId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function setMemberLinksPermission(
+  groupId: string,
+  targetUserId: string,
+  canSendLinks: boolean
+): Promise<void> {
+  const me = await myId();
+  if (!me) throw new Error("You must be signed in.");
+
+  const { error } = await supabase
+    .from("group_members")
+    .update({ can_send_links: canSendLinks } as any)
+    .eq("group_id", groupId)
+    .eq("user_id", targetUserId);
+
+  if (error) throw new Error(error.message);
+}
+
 export async function setGroupOnlyAdminsCanSend(
   groupId: string,
   onlyAdmins: boolean
@@ -952,6 +1227,15 @@ export async function sendGroupMessage(
       throw new Error("Only administrators are permitted to send messages in this group.");
     }
     throw new Error("You have been restricted from sending messages in this group.");
+  }
+
+  if (att && !details.canSendMedia) {
+    throw new Error("You do not have permission to send media or files in this group.");
+  }
+
+  const linkRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9-]+\.(com|org|net|io|co|app|dev|fr|tech|xyz)[\/\w\-._~:?#[\]@!$&'()*+,;=]*)/i;
+  if (linkRegex.test(text) && !details.canSendLinks) {
+    throw new Error("You do not have permission to send links in this group.");
   }
 
   const messageId = crypto.randomUUID();
