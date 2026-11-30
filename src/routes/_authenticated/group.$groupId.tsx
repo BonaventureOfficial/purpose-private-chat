@@ -32,6 +32,12 @@ import {
   Italic,
   Strikethrough,
   Code as CodeIcon,
+  Link2,
+  Share2,
+  RefreshCw,
+  FileX,
+  Link2Off,
+  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -66,6 +72,12 @@ import {
   setMemberCanSend,
   setMemberRole,
   kickGroupMember,
+  updateGroupAvatar,
+  getGroupInviteLink,
+  resetGroupInviteCode,
+  setGroupPermissions,
+  setMemberMediaPermission,
+  setMemberLinksPermission,
   type Attachment,
   type GroupDetails,
   type Message,
@@ -392,6 +404,11 @@ function GroupChatPage() {
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [updatingSettings, setUpdatingSettings] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [resettingLink, setResettingLink] = useState(false);
 
   // Voice recording state
   const [recording, setRecording] = useState(false);
@@ -414,6 +431,10 @@ function GroupChatPage() {
 
     const details = await getGroupDetails(groupId);
     setGroup(details);
+    if (details.invite_code) {
+      const origin = typeof window !== "undefined" ? window.location.origin : "https://purpose.livingfellowship2026.com";
+      setInviteUrl(`${origin}/home?join=${details.invite_code}`);
+    }
 
     const msgs = (await loadThread(myUserId, groupId)).filter((m) => !m.deleted_at);
     setMessages(msgs);
@@ -498,6 +519,17 @@ function GroupChatPage() {
   const handleSend = async () => {
     if ((!text.trim() && !staged) || sending) return;
 
+    const linkRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9-]+\.(com|org|net|io|co|app|dev|fr|tech|xyz)[\/\w\-._~:?#[\]@!$&'()*+,;=]*)/i;
+    if (linkRegex.test(text.trim()) && group && !group.canSendLinks) {
+      toast.error("Sending web links is restricted in this group.");
+      return;
+    }
+
+    if (staged && group && !group.canSendMedia) {
+      toast.error("Sending photos and files is restricted in this group.");
+      return;
+    }
+
     if (editingMessage) {
       try {
         await editMessage(editingMessage.id, text.trim());
@@ -577,6 +609,160 @@ function GroupChatPage() {
       void navigate({ to: "/home" });
     } catch (err: any) {
       toast.error(err?.message || "Failed to leave group");
+    }
+  };
+
+  // Avatar and Invite Handlers
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingAvatar(true);
+      const optimized = await optimizeImageForMobile(file);
+      const url = await uploadMedia(optimized, "media");
+      await updateGroupAvatar(groupId, url);
+      setGroup((prev) => (prev ? { ...prev, avatar_url: url } : prev));
+      toast.success("Group photo updated!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update group photo");
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!confirm("Remove group photo?")) return;
+    try {
+      setUploadingAvatar(true);
+      await updateGroupAvatar(groupId, null);
+      setGroup((prev) => (prev ? { ...prev, avatar_url: null } : prev));
+      toast.success("Group photo removed");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove photo");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleCopyInviteLink = async () => {
+    try {
+      let url = inviteUrl;
+      if (!url) {
+        url = await getGroupInviteLink(groupId);
+        setInviteUrl(url);
+      }
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      toast.success("Invite link copied to clipboard!");
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      toast.error("Failed to copy link");
+    }
+  };
+
+  const handleShareInviteLink = async () => {
+    try {
+      let url = inviteUrl;
+      if (!url) {
+        url = await getGroupInviteLink(groupId);
+        setInviteUrl(url);
+      }
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({
+          title: `Join ${group?.name || "Group"} on Purpose`,
+          text: `Join ${group?.name || "Group"} on Purpose, the private encrypted messenger:`,
+          url,
+        });
+      } else {
+        await handleCopyInviteLink();
+      }
+    } catch (err: any) {
+      if (err.name !== "AbortError") {
+        await handleCopyInviteLink();
+      }
+    }
+  };
+
+  const handleResetInviteCode = async () => {
+    if (!confirm("Resetting this link will revoke the previous link. Anyone with the old link will no longer be able to join. Continue?")) return;
+    try {
+      setResettingLink(true);
+      const newLink = await resetGroupInviteCode(groupId);
+      setInviteUrl(newLink);
+      toast.success("New invite link generated! Old links are now revoked.");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reset invite link");
+    } finally {
+      setResettingLink(false);
+    }
+  };
+
+  const handleToggleWhoCanAddMembers = async () => {
+    if (!group || !isAdminOrOwner) return;
+    setUpdatingSettings(true);
+    try {
+      const nextVal = group.who_can_add_members === "admins" ? "everyone" : "admins";
+      await setGroupPermissions(groupId, { who_can_add_members: nextVal });
+      toast.success(nextVal === "admins" ? "Only admins can invite or add members" : "All members can now invite and add members");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update setting");
+    } finally {
+      setUpdatingSettings(false);
+    }
+  };
+
+  const handleToggleAdminsMedia = async () => {
+    if (!group || !isAdminOrOwner) return;
+    setUpdatingSettings(true);
+    try {
+      const nextVal = !group.only_admins_can_send_media;
+      await setGroupPermissions(groupId, { only_admins_can_send_media: nextVal });
+      toast.success(nextVal ? "Sending media restricted to admins only" : "All authorized members can send media");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update setting");
+    } finally {
+      setUpdatingSettings(false);
+    }
+  };
+
+  const handleToggleAdminsLinks = async () => {
+    if (!group || !isAdminOrOwner) return;
+    setUpdatingSettings(true);
+    try {
+      const nextVal = !group.only_admins_can_send_links;
+      await setGroupPermissions(groupId, { only_admins_can_send_links: nextVal });
+      toast.success(nextVal ? "Sending links restricted to admins only" : "All authorized members can send links");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update setting");
+    } finally {
+      setUpdatingSettings(false);
+    }
+  };
+
+  const handleToggleMemberCanSendMedia = async (userId: string, currentVal: boolean) => {
+    try {
+      const nextVal = !currentVal;
+      await setMemberMediaPermission(groupId, userId, nextVal);
+      toast.success(nextVal ? "Member can now send media" : "Member restricted from sending media");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update permission");
+    }
+  };
+
+  const handleToggleMemberCanSendLinks = async (userId: string, currentVal: boolean) => {
+    try {
+      const nextVal = !currentVal;
+      await setMemberLinksPermission(groupId, userId, nextVal);
+      toast.success(nextVal ? "Member can now send links" : "Member restricted from sending links");
+      void loadData();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update permission");
     }
   };
 
@@ -1152,10 +1338,16 @@ function GroupChatPage() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={() => cameraInputRef.current?.click()}
-                    disabled={uploading || sending}
-                    className="h-10 w-10 shrink-0 rounded-full"
-                    title="Take photo (with 3D annotations)"
+                    onClick={() => {
+                      if (group && !group.canSendMedia) {
+                        toast.error("Sending media is restricted in this group.");
+                        return;
+                      }
+                      cameraInputRef.current?.click();
+                    }}
+                    disabled={uploading || sending || (group ? !group.canSendMedia : false)}
+                    className={cn("h-10 w-10 shrink-0 rounded-full", group && !group.canSendMedia && "opacity-40 cursor-not-allowed")}
+                    title={group && !group.canSendMedia ? "Media restricted" : "Take photo (with 3D annotations)"}
                   >
                     <Camera className="h-5 w-5 text-muted-foreground" />
                   </Button>
@@ -1164,10 +1356,16 @@ function GroupChatPage() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading || sending}
-                    className="h-10 w-10 shrink-0 rounded-full"
-                    title="Attach file"
+                    onClick={() => {
+                      if (group && !group.canSendMedia) {
+                        toast.error("Sending media is restricted in this group.");
+                        return;
+                      }
+                      fileInputRef.current?.click();
+                    }}
+                    disabled={uploading || sending || (group ? !group.canSendMedia : false)}
+                    className={cn("h-10 w-10 shrink-0 rounded-full", group && !group.canSendMedia && "opacity-40 cursor-not-allowed")}
+                    title={group && !group.canSendMedia ? "Media restricted" : "Attach file"}
                   >
                     {uploading ? (
                       <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -1241,42 +1439,179 @@ function GroupChatPage() {
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto py-2 space-y-4">
-            {/* Group info header */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-secondary/50">
-              <div>
-                <p className="text-base font-bold">{group?.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {group?.members.length ?? 0} members • Created{" "}
-                  {group?.created_at ? new Date(group.created_at).toLocaleDateString() : ""}
-                </p>
+            {/* Group avatar & header */}
+            <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-secondary/40 text-center">
+              <div className="relative group">
+                <div className="h-20 w-20 rounded-full overflow-hidden ring-4 ring-primary/20 shadow-md flex items-center justify-center bg-primary/15 text-primary text-2xl font-bold">
+                  {group?.avatar_url ? (
+                    <img src={group.avatar_url} alt={group.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <Users className="h-10 w-10" />
+                  )}
+                </div>
+                {isAdminOrOwner && (
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                    className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all"
+                    title="Change group photo"
+                  >
+                    {uploadingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                  </button>
+                )}
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                />
               </div>
+              <h3 className="mt-2.5 text-base font-bold text-foreground">{group?.name}</h3>
+              <p className="text-xs text-muted-foreground">
+                {group?.members.length ?? 0} members • Created{" "}
+                {group?.created_at ? new Date(group.created_at).toLocaleDateString() : ""}
+              </p>
               {isOwner && (
-                <span className="flex items-center gap-1 text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded-full">
-                  <Crown className="h-3.5 w-3.5" /> Group Owner
+                <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full">
+                  <Crown className="h-3 w-3" /> Group Owner
                 </span>
+              )}
+              {isAdminOrOwner && group?.avatar_url && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  disabled={uploadingAvatar}
+                  className="mt-2 text-[11px] text-destructive hover:underline"
+                >
+                  Remove group photo
+                </button>
               )}
             </div>
 
-            {/* Owner Superpower: Toggle Only Admins Can Send */}
-            {isOwner && (
-              <div className="p-3 rounded-2xl border border-primary/20 bg-primary/5 space-y-2">
+            {/* Invite via Link Section */}
+            {group?.canInvite && (
+              <div className="p-3.5 rounded-2xl border border-border/60 bg-secondary/30 space-y-2.5">
                 <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Link2 className="h-4 w-4 text-primary" />
+                    <p className="text-sm font-semibold">Invite via Link</p>
+                  </div>
+                  {isAdminOrOwner && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleResetInviteCode}
+                      disabled={resettingLink}
+                      className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                      title="Revoke previous link and generate a new one"
+                    >
+                      <RefreshCw className={cn("h-3 w-3 mr-1", resettingLink && "animate-spin")} />
+                      Reset Link
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Share this link with anyone to invite them directly to this group.
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={inviteUrl}
+                    className="flex-1 text-xs h-8 px-2.5 bg-background/60 border border-border/50 font-mono rounded-xl truncate outline-none select-all"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleCopyInviteLink}
+                    className="h-8 px-3 rounded-xl text-xs gap-1 shrink-0"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copiedLink ? "Copied" : "Copy"}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleShareInviteLink}
+                    className="h-8 px-3 rounded-xl text-xs gap-1 shrink-0 bg-primary text-primary-foreground shadow-xs"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>Share</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Group Permissions (Owner & Admins) */}
+            {isAdminOrOwner && (
+              <div className="p-3.5 rounded-2xl border border-primary/20 bg-primary/5 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-primary">Group Permissions</p>
+
+                {/* Send Messages restriction */}
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold">Send Permission</p>
-                    <p className="text-xs text-muted-foreground">
-                      {group?.only_admins_can_send
-                        ? "Restricted: Only admins and owner can send"
-                        : "Open: All authorized members can send"}
-                    </p>
+                    <p className="text-xs font-semibold">Send Messages</p>
+                    <p className="text-[11px] text-muted-foreground">Who can send general messages</p>
                   </div>
                   <Button
                     size="sm"
                     variant={group?.only_admins_can_send ? "default" : "outline"}
                     onClick={handleToggleOnlyAdminsCanSend}
                     disabled={updatingSettings}
-                    className="rounded-xl text-xs"
+                    className="rounded-xl text-xs h-7 px-2.5"
                   >
-                    {group?.only_admins_can_send ? "Allow Everyone" : "Admins Only"}
+                    {group?.only_admins_can_send ? "Admins Only" : "Everyone"}
+                  </Button>
+                </div>
+
+                {/* Who can add new members */}
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold">Add New Members</p>
+                    <p className="text-[11px] text-muted-foreground">Who can invite or add members</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={group?.who_can_add_members === "admins" ? "default" : "outline"}
+                    onClick={handleToggleWhoCanAddMembers}
+                    disabled={updatingSettings}
+                    className="rounded-xl text-xs h-7 px-2.5"
+                  >
+                    {group?.who_can_add_members === "admins" ? "Admins Only" : "Everyone"}
+                  </Button>
+                </div>
+
+                {/* Send Media (files / photos) */}
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold">Send Media & Files</p>
+                    <p className="text-[11px] text-muted-foreground">Who can send photos, videos & docs</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={group?.only_admins_can_send_media ? "default" : "outline"}
+                    onClick={handleToggleAdminsMedia}
+                    disabled={updatingSettings}
+                    className="rounded-xl text-xs h-7 px-2.5"
+                  >
+                    {group?.only_admins_can_send_media ? "Admins Only" : "Everyone"}
+                  </Button>
+                </div>
+
+                {/* Send Links */}
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold">Send Web Links</p>
+                    <p className="text-[11px] text-muted-foreground">Who can send messages with URLs</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={group?.only_admins_can_send_links ? "default" : "outline"}
+                    onClick={handleToggleAdminsLinks}
+                    disabled={updatingSettings}
+                    className="rounded-xl text-xs h-7 px-2.5"
+                  >
+                    {group?.only_admins_can_send_links ? "Admins Only" : "Everyone"}
                   </Button>
                 </div>
               </div>
@@ -1285,7 +1620,7 @@ function GroupChatPage() {
             {/* Member List */}
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground px-1">
-                Members Roster
+                Members Roster ({group?.members.length ?? 0})
               </p>
               <div className="space-y-2">
                 {group?.members.map((m) => {
@@ -1339,6 +1674,16 @@ function GroupChatPage() {
                                 <VolumeX className="h-2.5 w-2.5" /> Muted
                               </span>
                             )}
+                            {!m.can_send_media && (
+                              <span className="flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                <FileX className="h-2.5 w-2.5" /> No Media
+                              </span>
+                            )}
+                            {!m.can_send_links && (
+                              <span className="flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                                <Link2Off className="h-2.5 w-2.5" /> No Links
+                              </span>
+                            )}
                           </div>
                           <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                             {hasKeys ? (
@@ -1364,7 +1709,7 @@ function GroupChatPage() {
                               <MoreVertical className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48 rounded-2xl text-xs">
+                          <DropdownMenuContent align="end" className="w-52 rounded-2xl text-xs">
                             {/* Role management: Owner only */}
                             {isOwner && (
                               <DropdownMenuItem
@@ -1391,12 +1736,48 @@ function GroupChatPage() {
                               {m.can_send ? (
                                 <>
                                   <VolumeX className="mr-2 h-3.5 w-3.5 text-destructive" />
-                                  <span className="text-destructive">Mute / Ban from sending</span>
+                                  <span className="text-destructive">Mute completely</span>
                                 </>
                               ) : (
                                 <>
                                   <Volume2 className="mr-2 h-3.5 w-3.5 text-primary" />
-                                  <span>Allow sending messages</span>
+                                  <span>Unmute (Allow sending)</span>
+                                </>
+                              )}
+                            </DropdownMenuItem>
+
+                            {/* Restrict / Allow Media */}
+                            <DropdownMenuItem
+                              onClick={() => handleToggleMemberCanSendMedia(m.user_id, m.can_send_media)}
+                              className="cursor-pointer"
+                            >
+                              {m.can_send_media ? (
+                                <>
+                                  <FileX className="mr-2 h-3.5 w-3.5 text-amber-500" />
+                                  <span>Ban from sending files/photos</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ImageIcon className="mr-2 h-3.5 w-3.5 text-primary" />
+                                  <span>Allow sending files/photos</span>
+                                </>
+                              )}
+                            </DropdownMenuItem>
+
+                            {/* Restrict / Allow Links */}
+                            <DropdownMenuItem
+                              onClick={() => handleToggleMemberCanSendLinks(m.user_id, m.can_send_links)}
+                              className="cursor-pointer"
+                            >
+                              {m.can_send_links ? (
+                                <>
+                                  <Link2Off className="mr-2 h-3.5 w-3.5 text-purple-500" />
+                                  <span>Ban from sending links</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Link2 className="mr-2 h-3.5 w-3.5 text-primary" />
+                                  <span>Allow sending links</span>
                                 </>
                               )}
                             </DropdownMenuItem>
