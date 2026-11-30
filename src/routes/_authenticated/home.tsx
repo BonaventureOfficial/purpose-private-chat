@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Palette, Search, Users, Plus, Check, Loader2, MessageSquare, Settings, Camera, Link2, Share2, LogIn } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { AppShell, useBackground } from "@/components/purpose/AppShell";
 import { Logo } from "@/components/purpose/Logo";
 import { Button } from "@/components/ui/button";
@@ -166,11 +166,22 @@ function HomePage() {
   
   // Group creation modal state
   const [createOpen, setCreateOpen] = useState(false);
+  const [groupDialogTab, setGroupDialogTab] = useState<"create" | "join">("create");
   const [groupName, setGroupName] = useState("");
+  const [groupAvatarUrl, setGroupAvatarUrl] = useState<string | null>(null);
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
+  const groupAvatarInputRef = useRef<HTMLInputElement>(null);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
-  const [creating, setCreating] = useState(false);
-  const [candidatePeople, setCandidatePeople] = useState<PublicProfile[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState("");
+  const [candidatePeople, setCandidatePeople] = useState<PublicProfile[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [inviteInput, setInviteInput] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  // Group join preview from URL param ?join=xyz
+  const [joinPreview, setJoinPreview] = useState<{ id?: string; name?: string; avatar_url?: string | null; member_count?: number; code: string } | null>(null);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
+  const [joiningFromUrl, setJoiningFromUrl] = useState(false);
 
   const navigate = useNavigate();
 
