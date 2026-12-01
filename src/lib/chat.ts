@@ -120,7 +120,7 @@ export const MESSAGE_MAX = 4000;
 const COLS = "*";
 
 type RelayMessage = Message & {
-  relay_kind: "message" | "edit" | "delete" | "delivered" | "read";
+  relay_kind: "message" | "edit" | "delete" | "delivered" | "read" | "lock";
   target_id: string | null;
   group_id?: string | null;
 };

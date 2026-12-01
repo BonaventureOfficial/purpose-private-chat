@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -116,7 +117,7 @@ function time(iso: string) {
 function FormattedMessage({ text, isMine }: { text: string; isMine?: boolean }) {
   if (!text) return null;
   const pattern = /(```[\s\S]+?```|`[^`\n]+`|\*\*[^\s*](?:[\s\S]*?[^\s*])?\*\*|\*[^\s*](?:[^*]*?[^\s*])?\*|__\S(?:[\s\S]*?\S)?__|_[^\s_](?:[^_]*?[^\s_])?_|~~[^\s~](?:[\s\S]*?[^\s~])?~~|~[^\s~](?:[^~]*?[^\s~])?~)/g;
-  const parts: (string | JSX.Element)[] = [];
+  const parts: (string | React.JSX.Element)[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -222,7 +223,7 @@ function DecryptedMedia({
   attIv?: string | null;
   isDark: boolean;
 }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(() => getCachedDecryptedMedia(url));
+  const [blobUrl, setBlobUrl] = useState<string | null>(() => getCachedDecryptedMedia(url) ?? null);
   const [loading, setLoading] = useState(!blobUrl);
   const [error, setError] = useState(false);
 
@@ -1838,7 +1839,7 @@ function GroupChatPage() {
         isOpen={Boolean(forwardingMessage)}
         onClose={() => setForwardingMessage(null)}
         message={forwardingMessage}
-        currentUserId={me}
+        currentUserId={me ?? undefined}
       />
     </div>
   );

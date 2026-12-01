@@ -95,7 +95,7 @@ function SettingsPage() {
 
     void supabase.auth.getUser().then(({ data }) => {
       const em = data.user?.email;
-      const meta = data.user?.user_metadata?.recovery_email;
+      const meta = data.user?.user_metadata?.["recovery_email"];
       if (em && !em.endsWith("@users.purpose.app")) {
         setLinkedEmail(em);
         setEmailInput(em);

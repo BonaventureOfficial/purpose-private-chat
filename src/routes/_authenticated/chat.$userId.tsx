@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -83,7 +84,7 @@ function time(iso: string) {
 function FormattedMessage({ text, isMine }: { text: string; isMine?: boolean }) {
   if (!text) return null;
   const pattern = /(```[\s\S]+?```|`[^`\n]+`|\*\*[^\s*](?:[\s\S]*?[^\s*])?\*\*|\*[^\s*](?:[^*]*?[^\s*])?\*|__\S(?:[\s\S]*?\S)?__|_[^\s_](?:[^_]*?[^\s_])?_|~~[^\s~](?:[\s\S]*?[^\s~])?~~|~[^\s~](?:[^~]*?[^\s~])?~)/g;
-  const parts: (string | JSX.Element)[] = [];
+  const parts: (string | React.JSX.Element)[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -1323,7 +1324,7 @@ function ChatPage() {
         isOpen={Boolean(forwardingMessage)}
         onClose={() => setForwardingMessage(null)}
         message={forwardingMessage}
-        currentUserId={me}
+        currentUserId={me ?? undefined}
       />
     </div>
   );

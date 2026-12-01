@@ -251,15 +251,15 @@ export function ForwardModal({ isOpen, onClose, message, currentUserId }: Forwar
       <div className="mx-1 my-2 p-2.5 rounded-xl bg-muted/60 border border-border/50 text-xs flex items-center gap-2.5">
         <Forward className="h-4 w-4 text-primary shrink-0" />
         <div className="flex-1 truncate">
-          {message.attachment ? (
+          {message.attachment_url ? (
             <div className="flex items-center gap-1.5 font-medium">
-              {message.attachment.type.startsWith("image/") && <ImageIcon className="h-3.5 w-3.5 text-blue-500" />}
-              {message.attachment.type.startsWith("video/") && <VideoIcon className="h-3.5 w-3.5 text-purple-500" />}
-              {message.attachment.type.startsWith("audio/") && <Music className="h-3.5 w-3.5 text-emerald-500" />}
-              {!message.attachment.type.startsWith("image/") &&
-                !message.attachment.type.startsWith("video/") &&
-                !message.attachment.type.startsWith("audio/") && <FileText className="h-3.5 w-3.5 text-amber-500" />}
-              <span className="truncate">{message.attachment.name || "Media"}</span>
+              {message.attachment_type === "image" && <ImageIcon className="h-3.5 w-3.5 text-blue-500" />}
+              {message.attachment_type === "video" && <VideoIcon className="h-3.5 w-3.5 text-purple-500" />}
+              {message.attachment_type === "audio" && <Music className="h-3.5 w-3.5 text-emerald-500" />}
+              {message.attachment_type !== "image" &&
+                message.attachment_type !== "video" &&
+                message.attachment_type !== "audio" && <FileText className="h-3.5 w-3.5 text-amber-500" />}
+              <span className="truncate">{message.attachment_name || "Media"}</span>
               {message.body && <span className="opacity-70 truncate font-normal">• {message.body}</span>}
             </div>
           ) : (

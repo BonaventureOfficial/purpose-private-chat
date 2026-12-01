@@ -35,7 +35,19 @@ describe("ephemeral relay", () => {
     expect(await getLocalMessages("eve")).toEqual([]);
   });
   it("retains an offline send in local history and the retry outbox", async () => {
-    mocked.from.mockReturnValue({ insert: async () => ({ error: { code: "offline", message: "Offline" } }) });
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+    const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const bobKey = JSON.stringify({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y });
+    const query = (row: unknown) => {
+      const chain: Record<string, unknown> = {};
+      chain["select"] = () => chain;
+      chain["eq"] = () => chain;
+      chain["maybeSingle"] = async () => ({ data: row, error: null });
+      chain["update"] = () => ({ eq: async () => ({ error: null }) });
+      chain["insert"] = async () => ({ error: { code: "offline", message: "Offline" } });
+      return chain;
+    };
+    mocked.from.mockImplementation(() => query({ id: "bob", username: "bob", avatar_url: null, public_key: bobKey }));
     const result = await sendMessage("alice", "bob", "Offline draft sent");
     expect((await getLocalMessages("alice", "bob"))[0]?.body).toBe("Offline draft sent");
     expect((await getRelayOutbox("alice"))[0]?.id).toBe(result.id);
