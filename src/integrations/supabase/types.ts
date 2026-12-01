@@ -14,6 +14,101 @@ export type Database = {
   }
   public: {
     Tables: {
+      group_members: {
+        Row: {
+          can_send: boolean
+          can_send_links: boolean
+          can_send_media: boolean
+          group_id: string
+          joined_at: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          can_send?: boolean
+          can_send_links?: boolean
+          can_send_media?: boolean
+          group_id: string
+          joined_at?: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          can_send?: boolean
+          can_send_links?: boolean
+          can_send_media?: boolean
+          group_id?: string
+          joined_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          created_by: string
+          id: string
+          invite_code: string | null
+          name: string
+          only_admins_can_send: boolean
+          only_admins_can_send_links: boolean
+          only_admins_can_send_media: boolean
+          updated_at: string
+          who_can_add_members: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          invite_code?: string | null
+          name: string
+          only_admins_can_send?: boolean
+          only_admins_can_send_links?: boolean
+          only_admins_can_send_media?: boolean
+          updated_at?: string
+          who_can_add_members?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          invite_code?: string | null
+          name?: string
+          only_admins_can_send?: boolean
+          only_admins_can_send_links?: boolean
+          only_admins_can_send_media?: boolean
+          updated_at?: string
+          who_can_add_members?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "groups_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachment_name: string | null
@@ -96,123 +191,28 @@ export type Database = {
           },
         ]
       }
-      groups: {
-        Row: {
-          avatar_url: string | null
-          created_at: string
-          only_admins_can_send: boolean
-          only_admins_can_send_media?: boolean
-          only_admins_can_send_links?: boolean
-          who_can_add_members?: string
-          invite_code?: string | null
-          created_by: string
-          id: string
-          name: string
-          updated_at: string
-        }
-        Insert: {
-          avatar_url?: string | null
-          created_at?: string
-          only_admins_can_send?: boolean
-          only_admins_can_send_media?: boolean
-          only_admins_can_send_links?: boolean
-          who_can_add_members?: string
-          invite_code?: string | null
-          created_by: string
-          id?: string
-          name: string
-          updated_at?: string
-        }
-        Update: {
-          avatar_url?: string | null
-          created_at?: string
-          only_admins_can_send?: boolean
-          only_admins_can_send_media?: boolean
-          only_admins_can_send_links?: boolean
-          who_can_add_members?: string
-          invite_code?: string | null
-          created_by?: string
-          id?: string
-          name?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "groups_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      group_members: {
-        Row: {
-          can_send: boolean
-          can_send_media?: boolean
-          can_send_links?: boolean
-          group_id: string
-          joined_at: string
-          role: string
-          user_id: string
-        }
-        Insert: {
-          can_send?: boolean
-          can_send_media?: boolean
-          can_send_links?: boolean
-          group_id: string
-          joined_at?: string
-          role?: string
-          user_id: string
-        }
-        Update: {
-          can_send?: boolean
-          can_send_media?: boolean
-          can_send_links?: boolean
-          group_id?: string
-          joined_at?: string
-          role?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "group_members_group_id_fkey"
-            columns: ["group_id"]
-            isOneToOne: false
-            referencedRelation: "groups"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "group_members_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       profiles: {
         Row: {
           avatar_url: string | null
           created_at: string
-          only_admins_can_send: boolean
           id: string
+          public_key: string | null
           updated_at: string
           username: string
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
-          only_admins_can_send?: boolean
           id: string
+          public_key?: string | null
           updated_at?: string
           username: string
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
-          only_admins_can_send?: boolean
           id?: string
+          public_key?: string | null
           updated_at?: string
           username?: string
         }
@@ -223,15 +223,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_group_preview_by_invite: {
-        Args: { p_code: string }
-        Returns: Json
-      }
-      join_group_by_invite: {
-        Args: { p_code: string }
-        Returns: Json
-      }
       acknowledge_relay: { Args: { item_id: string }; Returns: undefined }
+      get_group_preview_by_invite: { Args: { p_code: string }; Returns: Json }
+      get_login_identifier: { Args: { p_username: string }; Returns: string }
       get_public_profiles: {
         Args: { ids: string[] }
         Returns: {
@@ -240,6 +234,15 @@ export type Database = {
           username: string
         }[]
       }
+      is_group_admin: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_group_member: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: boolean
+      }
+      join_group_by_invite: { Args: { p_code: string }; Returns: Json }
       search_profiles: {
         Args: { q: string }
         Returns: {
