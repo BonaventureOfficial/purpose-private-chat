@@ -5,6 +5,8 @@ import { Logo } from "./Logo";
 import { isStrongPassword, passwordChecks, syntheticEmail, validateUsername } from "@/lib/purpose";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { useServerFn } from "@tanstack/react-start";
+import { requestPasswordReset, signInWithIdentifier } from "@/lib/login.functions";
 
 const FLOATERS = [
   { t: "logo", x: 8, y: 10, s: 44, d: 0 }, { t: Lock, x: 82, y: 8, s: 26, d: 1 },
@@ -17,6 +19,8 @@ const FLOATERS = [
 
 export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
   const nav = useNavigate();
+  const signInFn = useServerFn(signInWithIdentifier);
+  const resetFn = useServerFn(requestPasswordReset);
   const [name, setName] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
@@ -96,33 +100,10 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
         setSuccess(true);
         setTimeout(() => nav({ to: "/home" }), 1200);
       } else {
-        // Sign in: support either username or email
-        let targetEmail = "";
-        if (u.includes("@")) {
-          targetEmail = u.toLowerCase();
-        } else {
-          // Attempt to find real login email if the user linked one
-          try {
-            const { data: resolvedEmail } = await supabase.rpc("get_login_identifier" as any, {
-              p_username: u,
-            });
-            if (resolvedEmail && typeof resolvedEmail === "string") {
-              targetEmail = resolvedEmail;
-            }
-          } catch {
-            // RPC not configured yet; fallback
-          }
-
-          if (!targetEmail) {
-            targetEmail = syntheticEmail(u);
-          }
-        }
-
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email: targetEmail,
-          password: pw,
-        });
-
+        const res = await signInFn({ data: { identifier: u, password: pw } });
+        const signInErr = res.ok
+          ? (await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token })).error
+          : new Error("bad");
         setBusy(false);
         if (signInErr) {
           return setError("Wrong username or password.");
@@ -147,40 +128,8 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
     setError("");
 
     try {
-      let targetEmail = "";
-      if (input.includes("@")) {
-        targetEmail = input.toLowerCase();
-      } else {
-        // Look up by username
-        try {
-          const { data: resolvedEmail } = await supabase.rpc("get_login_identifier" as any, {
-            p_username: input,
-          });
-          if (resolvedEmail && typeof resolvedEmail === "string" && !resolvedEmail.endsWith("@users.purpose.app")) {
-            targetEmail = resolvedEmail;
-          }
-        } catch {
-          // RPC fallback
-        }
-
-        if (!targetEmail) {
-          setBusy(false);
-          return setError(
-            "No recovery email found for this username. Make sure you added your recovery email in Settings first, or enter that email address directly."
-          );
-        }
-      }
-
-      const redirectUrl = `${window.location.origin}/reset-password`;
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: redirectUrl,
-      });
-
+      await resetFn({ data: { identifier: input, redirectTo: `${window.location.origin}/reset-password` } });
       setBusy(false);
-      if (resetErr) {
-        return setError(resetErr.message || "Failed to send reset link.");
-      }
-
       setForgotSuccess(true);
     } catch (err: unknown) {
       setBusy(false);
