@@ -112,13 +112,14 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
       }
     } catch (err: unknown) {
       setBusy(false);
-      const msg = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      const msg = mode === "signin" ? "Unable to sign in. Please try again." : err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setError(msg);
     }
   }
 
   async function handleForgotPassword(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     const input = forgotInput.trim();
     if (!input) {
       setError("Please enter your username or recovery email.");
@@ -128,12 +129,12 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
     setError("");
 
     try {
-      await resetFn({ data: { identifier: input, redirectTo: `${window.location.origin}/reset-password` } });
+      await resetFn({ data: { identifier: input } });
       setBusy(false);
       setForgotSuccess(true);
-    } catch (err: unknown) {
+    } catch {
       setBusy(false);
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setError("Unable to request a reset link. Please try again.");
     }
   }
 
