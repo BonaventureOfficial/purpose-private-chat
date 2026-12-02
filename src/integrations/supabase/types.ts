@@ -238,7 +238,6 @@ export type Database = {
           username: string
         }[]
       }
-      has_required_mfa: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_group_admin: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
