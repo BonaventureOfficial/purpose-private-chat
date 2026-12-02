@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthScreen } from "@/components/purpose/AuthScreen";
 import { supabase } from "@/integrations/supabase/client";
+import { requiresMfa } from "@/lib/mfa";
 
 export const Route = createFileRoute("/signin")({
   head: () => ({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/signin")({
   }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
-    if (data.user) throw redirect({ to: "/home" });
+    if (data.user) throw redirect({ to: await requiresMfa() ? "/verify-2fa" : "/home" });
   },
   component: () => <AuthScreen mode="signin" />,
 });

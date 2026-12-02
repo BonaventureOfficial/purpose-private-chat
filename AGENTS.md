@@ -11,6 +11,8 @@
 
 ## Architecture decisions
 
+- Two-factor authentication uses Supabase-managed TOTP enrollment and challenge verification; verified factors require aal2 on protected screens and data access, because a UI toggle alone cannot secure a session. Setup secrets remain transient and are never persisted by the app.
+
 - MyPurpose's inactive catalogue is defined locally in its route, with semantic category tokens in the global stylesheet; it has no navigation or service calls until sub-apps are activated individually.
 
 - Real accounts use deterministic synthetic emails for username-only signup; login and recovery resolve linked login addresses only in server-only helpers and use a fresh publishable auth client per request, because shared admin sessions can leak across users. The lookup function is executable only by service_role, and recovery returns the same result without revealing the address or provider errors. Authenticated Supabase sessions still expose the owner's own email.

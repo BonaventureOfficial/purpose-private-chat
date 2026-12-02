@@ -18,7 +18,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppShell, useBackground } from "@/components/purpose/AppShell";
@@ -39,6 +38,7 @@ import { getMyProfile } from "@/lib/media";
 import { myId } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { TwoFactorSettings } from "@/components/purpose/TwoFactorSettings";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -62,6 +62,7 @@ function SettingsPage() {
   const [username, setUsername] = useState("User");
   const [userId, setUserId] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
 
   // Active modal
   const [modalType, setModalType] = useState<
@@ -85,6 +86,9 @@ function SettingsPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
   useEffect(() => {
+    void supabase.auth.mfa.listFactors().then(({ data }) => {
+      if (data) setMfaEnabled(data.totp.some((factor) => factor.status === "verified"));
+    });
     void getMyProfile().then((p) => {
       if (p) {
         setUsername(p.username);
@@ -279,11 +283,11 @@ function SettingsPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-foreground">2FA</span>
                     <Badge variant="secondary" className="text-[10px] font-medium bg-secondary/80 text-muted-foreground">
-                      Coming Soon
+                      {mfaEnabled === null ? "Loading…" : mfaEnabled ? "Enabled" : "Disabled"}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Two-Factor Authentication with TOTP & security keys
+                    Authenticator app verification
                   </p>
                 </div>
               </div>
@@ -477,52 +481,7 @@ function SettingsPage() {
       </div>
 
       {/* MODAL 1: 2FA */}
-      <Dialog open={modalType === "2fa"} onOpenChange={(o) => !o && setModalType(null)}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <DialogTitle className="text-lg font-bold">Two-Factor Authentication (2FA)</DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Add a second verification layer with an authenticator app (TOTP) or hardware security key.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2 text-sm">
-            <div className="rounded-xl border border-border/60 bg-secondary/40 p-3.5 space-y-2">
-              <div className="flex items-start gap-2.5">
-                <Sparkles className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <p className="text-xs leading-relaxed text-foreground">
-                  With 2FA activated, signing in requires your master password plus a dynamic 6-digit code from Google Authenticator, 1Password, or Authy.
-                </p>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border/70 text-xs">
-                <span className="font-medium text-foreground">Status</span>
-                <Badge variant="outline" className="text-muted-foreground font-medium">Ready for Activation</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border/70 text-xs">
-                <span className="font-medium text-foreground">Method</span>
-                <span className="text-muted-foreground">Time-based One-Time Password (TOTP)</span>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              onClick={() => {
-                toast.info("2FA will be activated in the next security rollout.");
-                setModalType(null);
-              }}
-              className="w-full rounded-xl"
-            >
-              Configure 2FA
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <TwoFactorSettings open={modalType === "2fa"} onClose={() => setModalType(null)} onStatus={setMfaEnabled} />
 
       {/* MODAL 2: Identity & Address */}
       <Dialog open={modalType === "identity"} onOpenChange={(o) => !o && setModalType(null)}>

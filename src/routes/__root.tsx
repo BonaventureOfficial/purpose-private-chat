@@ -133,8 +133,20 @@ function RootComponent() {
       owner = id;
       stop = id ? startRelay(id) : undefined;
     };
-    void supabase.auth.getSession().then(({ data }) => apply(data.session?.user.id ?? null));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => apply(session?.user.id ?? null));
+    const permittedOwner = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]) => {
+      if (!session) return null;
+      // Lifecycle optimization only; database access rules enforce MFA security.
+      const factors = session.user.factors ?? [];
+      if (factors.some((factor) => factor.status === "verified")) {
+        try {
+          const payload = session.access_token.split(".")[1];
+          if (!payload || JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).aal !== "aal2") return null;
+        } catch { return null; }
+      }
+      return session.user.id;
+    };
+    void supabase.auth.getSession().then(({ data }) => apply(permittedOwner(data.session)));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => apply(permittedOwner(session)));
     return () => { active = false; stop?.(); subscription.unsubscribe(); };
   }, []);
 
@@ -142,7 +154,7 @@ function RootComponent() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event: AuthChangeEvent) => {
-        if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+        if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "MFA_CHALLENGE_VERIFIED") return;
         router.invalidate();
         if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
       },
