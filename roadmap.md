@@ -3,4 +3,4 @@
 - [x] Connect chat and home to local history without privacy banners.
 - [x] Verify two-user delivery, remote purging, local reload and tests.
 - [x] Restrict login-email lookup to the server and remove browser lookups.
-- [ ] Verify server login and recovery privacy with tests and the real sign-in screen.
+- [x] Verify server login and recovery privacy with tests and the real sign-in screen.

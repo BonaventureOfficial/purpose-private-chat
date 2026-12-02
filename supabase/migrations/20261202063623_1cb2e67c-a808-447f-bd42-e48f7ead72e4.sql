@@ -1,0 +1,1 @@
+DELETE FROM auth.users WHERE email IN ('privacycheck1796193263@users.purpose.app', 'privacycheck1796193294@users.purpose.app') AND created_at >= '2026-12-02T06:33:00Z';
