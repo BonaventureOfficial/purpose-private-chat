@@ -1,0 +1,7 @@
+CREATE OR REPLACE FUNCTION public.has_required_mfa() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT (SELECT auth.uid()) IS NOT NULL AND (coalesce((SELECT auth.jwt())->>'aal','') = 'aal2' OR NOT EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.user_id = (SELECT auth.uid()) AND f.status = 'verified')); $$;
+REVOKE ALL ON FUNCTION public.has_required_mfa() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_required_mfa() TO authenticated, service_role;
+CREATE POLICY "Require enrolled second factor" ON public.profiles AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.has_required_mfa())) WITH CHECK ((SELECT public.has_required_mfa()));
+CREATE POLICY "Require enrolled second factor" ON public.messages AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.has_required_mfa())) WITH CHECK ((SELECT public.has_required_mfa()));
+CREATE POLICY "Require enrolled second factor" ON public.groups AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.has_required_mfa())) WITH CHECK ((SELECT public.has_required_mfa()));
+CREATE POLICY "Require enrolled second factor" ON public.group_members AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.has_required_mfa())) WITH CHECK ((SELECT public.has_required_mfa()));
