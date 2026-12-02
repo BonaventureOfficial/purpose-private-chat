@@ -24,6 +24,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           can_send?: boolean
           can_send_links?: boolean
@@ -73,6 +74,7 @@ export type Database = {
           updated_at: string
           who_can_add_members: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -129,6 +131,7 @@ export type Database = {
           sender_id: string
           target_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attachment_name?: string | null
           attachment_type?: string | null
@@ -200,6 +203,7 @@ export type Database = {
           updated_at: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
