@@ -4,6 +4,6 @@
 - [x] Verify two-user delivery, remote purging, local reload and tests.
 - [x] Restrict login-email lookup to the server and remove browser lookups.
 - [x] Verify server login and recovery privacy with tests and the real sign-in screen.
-- [ ] Enable real TOTP setup, verification and removal in Settings.
-- [ ] Require verified second factors before opening protected screens and data.
-- [ ] Test activation, login challenge and deactivation with a real control account.
+- [x] Enable real TOTP setup, verification and removal in Settings.
+- [x] Require verified second factors before opening protected screens and data.
+- [x] Test activation, login challenge and deactivation with a real control account.

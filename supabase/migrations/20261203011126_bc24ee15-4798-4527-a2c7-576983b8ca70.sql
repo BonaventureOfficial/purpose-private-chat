@@ -1,0 +1,1 @@
+DELETE FROM auth.users WHERE email LIKE 'mfacheck%@users.purpose.app' AND created_at >= now() - interval '1 day';
