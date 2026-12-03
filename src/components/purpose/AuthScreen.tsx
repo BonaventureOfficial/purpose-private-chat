@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, Eye, EyeOff, Lock, MessageCircle, Shield, Star, Heart, Send, X, KeyRound, ArrowLeft, Mail } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
 import { isStrongPassword, passwordChecks, syntheticEmail, validateUsername } from "@/lib/purpose";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +27,8 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
+  const successTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(successTimer.current), []);
 
   // Forgot password flow
   const [forgotMode, setForgotMode] = useState(false);
@@ -98,7 +100,7 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
 
         setBusy(false);
         setSuccess(true);
-        setTimeout(() => nav({ to: "/home" }), 1200);
+        successTimer.current = window.setTimeout(() => nav({ to: "/home" }), 1200);
       } else {
         const res = await signInFn({ data: { identifier: u, password: pw } });
         const signInErr = res.ok
