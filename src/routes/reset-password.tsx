@@ -6,6 +6,7 @@ import { isStrongPassword, passwordChecks } from "@/lib/purpose";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { requiresMfa, verifyMfaCode } from "@/lib/mfa";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -39,6 +40,9 @@ function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hasSession, setHasSession] = useState<boolean | null>(null);
+  // Accounts with 2FA must confirm their authenticator code before changing the password.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
 
   const checks = passwordChecks(pw);
 
@@ -83,6 +87,21 @@ function ResetPasswordPage() {
 
     setBusy(true);
     try {
+      if (await requiresMfa()) {
+        if (!needsCode) {
+          setNeedsCode(true);
+          setBusy(false);
+          return setError("Enter the 6-digit code from your authenticator app, then press Update Password again.");
+        }
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const factor = factors?.totp.find((f) => f.status === "verified");
+        if (!factor) {
+          setBusy(false);
+          return setError("Two-factor authentication could not be found. Please request a new link.");
+        }
+        await verifyMfaCode(factor.id, mfaCode.trim());
+      }
+
       const { error: updateErr } = await supabase.auth.updateUser({
         password: pw,
       });
@@ -205,6 +224,22 @@ function ResetPasswordPage() {
                 />
               </div>
             </label>
+
+            {needsCode && (
+              <label className="block">
+                <span className="text-sm font-medium text-foreground">2FA Code</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  maxLength={6}
+                  className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-3 text-center text-lg tracking-[0.4em] outline-none focus:ring-2 focus:ring-ring"
+                  placeholder="000000"
+                />
+              </label>
+            )}
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
