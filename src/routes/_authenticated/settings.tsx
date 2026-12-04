@@ -357,7 +357,7 @@ function SettingsPage() {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {linkedEmail ? linkedEmail : "Link email to receive password reset links"}
+                      {linkedEmail ? linkedEmail : "Optional email for sign-in and account recovery"}
                   </p>
                 </div>
               </div>
@@ -573,7 +573,7 @@ function SettingsPage() {
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Connect a real email address to receive password reset links if you ever forget your password.
+              Add an optional real email address for sign-in, password resets and critical security alerts.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -591,7 +591,7 @@ function SettingsPage() {
               {linkedEmail ? (
                 <>Current linked email: <strong className="text-foreground">{linkedEmail}</strong>. You can change it at any time.</>
               ) : (
-                "Your email is used exclusively for password resets and critical security alerts. Purpose never sends spam."
+                "Your username remains your main identifier. This optional email can also be used to sign in and recover your account. Purpose never sends spam."
               )}
             </div>
           </div>

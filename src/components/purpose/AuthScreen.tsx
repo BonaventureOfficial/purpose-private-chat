@@ -47,7 +47,7 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
     if (busy) return;
     setError("");
     const u = name.trim();
-    if (!u) return setError("Please enter your username.");
+    if (!u) return setError(mode === "signup" ? "Please enter your username." : "Please enter your username or email.");
 
     if (mode === "signup") {
       const invalid = validateUsername(u);
@@ -108,7 +108,7 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
           : new Error("bad");
         setBusy(false);
         if (signInErr) {
-          return setError("Wrong username or password.");
+          return setError("Wrong username, email or password.");
         }
         nav({ to: "/home" });
       }
