@@ -102,10 +102,24 @@ export function AuthScreen({ mode }: { mode: "signup" | "signin" }) {
         setSuccess(true);
         successTimer.current = window.setTimeout(() => nav({ to: "/home" }), 1200);
       } else {
-        const res = await signInFn({ data: { identifier: u, password: pw } });
-        const signInErr = res.ok
-          ? (await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token })).error
-          : new Error("bad");
+        // 1) Direct sign-in from the browser (works without any server keys).
+        const isEmail = u.includes("@");
+        const email = isEmail ? u.toLowerCase() : syntheticEmail(u);
+        let { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: pw });
+
+        // 2) Fallback: a username whose account now uses a linked email.
+        if (signInErr && !isEmail) {
+          try {
+            const res = await signInFn({ data: { identifier: u, password: pw } });
+            if (res.ok) {
+              signInErr = (
+                await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token })
+              ).error;
+            }
+          } catch {
+            // Server lookup unavailable: keep the original error.
+          }
+        }
         setBusy(false);
         if (signInErr) {
           return setError("Wrong username, email or password.");
