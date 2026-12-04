@@ -7,3 +7,5 @@
 - [x] Enable real TOTP setup, verification and removal in Settings.
 - [x] Require verified second factors before opening protected screens and data.
 - [x] Test activation, login challenge and deactivation with a real control account.
+- [ ] Reproduce and fix the post-update sign-in blockage without weakening account privacy.
+- [ ] Verify case-insensitive username and voluntary email sign-in end to end.
