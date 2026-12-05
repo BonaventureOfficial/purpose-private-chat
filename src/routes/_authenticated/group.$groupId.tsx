@@ -41,6 +41,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { TwoFactorBadge } from "@/components/purpose/TwoFactorBadge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1642,7 +1643,7 @@ function GroupChatPage() {
                       className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/40 hover:bg-secondary/60 transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                        <div className="relative h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
                           {m.profile.avatar_url ? (
                             <img
                               src={m.profile.avatar_url}
@@ -1652,6 +1653,7 @@ function GroupChatPage() {
                           ) : (
                             m.profile.username[0]?.toUpperCase()
                           )}
+                          <TwoFactorBadge userId={m.user_id} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">

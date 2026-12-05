@@ -60,6 +60,7 @@ import {
 } from "@/lib/crypto";
 import { PhotoEditorModal } from "@/components/purpose/PhotoEditorModal";
 import { ForwardModal } from "@/components/purpose/ForwardModal";
+import { TwoFactorBadge } from "@/components/purpose/TwoFactorBadge";
 import { useBackground } from "@/components/purpose/AppShell";
 import { isDarkBackground } from "@/lib/purpose";
 
@@ -747,6 +748,7 @@ function ChatPage() {
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="flex items-center gap-2.5">
+            <div className="relative shrink-0">
             {partner?.avatar_url ? (
               <img src={partner.avatar_url} alt={name} className="h-9 w-9 rounded-full object-cover ring-1.5 ring-primary/30 shadow-xs" />
             ) : (
@@ -754,6 +756,8 @@ function ChatPage() {
                 {name.slice(0, 1).toUpperCase()}
               </div>
             )}
+            {partner && <TwoFactorBadge userId={partner.id} />}
+            </div>
             <div>
               <p className="font-semibold text-sm leading-tight">{name}</p>
               {isPartnerTyping ? (

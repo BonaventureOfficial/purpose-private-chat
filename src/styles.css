@@ -52,6 +52,8 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-online: var(--online);
+  --color-medal: var(--medal);
+  --color-medal-foreground: var(--medal-foreground);
   --color-offline: var(--offline);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -74,6 +76,8 @@
   --primary: oklch(0.3 0.11 265);
   --primary-foreground: oklch(0.984 0.003 247.858);
   --online: oklch(0.68 0.19 150);
+  --medal: oklch(0.78 0.14 85);
+  --medal-foreground: oklch(0.24 0.055 85);
   --offline: oklch(0.62 0.23 27);
   --shadow-soft: 0 12px 40px -12px oklch(0.3 0.11 265 / 0.25);
   --secondary: oklch(0.968 0.007 247.896);
@@ -110,6 +114,8 @@
 }
 
 .dark {
+  --medal: oklch(0.83 0.14 85);
+  --medal-foreground: oklch(0.24 0.055 85);
   --online: oklch(0.72 0.19 150);
   --offline: oklch(0.68 0.21 27);
   --shadow-soft: 0 12px 40px -12px oklch(0 0 0 / 0.5);

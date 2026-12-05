@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { AppShell, useBackground } from "@/components/purpose/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyProfile, uploadAvatar } from "@/lib/media";
+import { myId } from "@/lib/chat";
+import { TwoFactorBadge } from "@/components/purpose/TwoFactorBadge";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -24,6 +26,7 @@ function ProfilePage() {
   const [bg] = useBackground();
   const [name, setName] = useState("Guest");
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,6 +34,7 @@ function ProfilePage() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    void myId().then(setUserId);
     void getMyProfile().then((p) => {
       if (p) {
         setName(p.username);
@@ -94,6 +98,7 @@ function ProfilePage() {
       }
     >
       <div className="mx-auto flex max-w-2xl flex-col items-center px-4 py-12">
+        <div className="relative">
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
@@ -115,6 +120,8 @@ function ProfilePage() {
             <Camera className="h-4 w-4" />
           </span>
         </button>
+        {userId && <TwoFactorBadge userId={userId} top />}
+        </div>
         <input
           ref={fileRef}
           type="file"

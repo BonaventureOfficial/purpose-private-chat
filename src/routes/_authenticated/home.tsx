@@ -3,6 +3,7 @@ import { Palette, Search, Users, Plus, Check, Loader2, MessageSquare, Settings, 
 import { useEffect, useState, useRef } from "react";
 import { AppShell, useBackground } from "@/components/purpose/AppShell";
 import { Logo } from "@/components/purpose/Logo";
+import { TwoFactorBadge } from "@/components/purpose/TwoFactorBadge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -655,7 +656,7 @@ function HomePage() {
           {tab === "chats" ? (
         <ul className="mx-auto max-w-2xl px-2 py-3 space-y-1">
           {filtered.map((c) => (
-            <li key={c.partner.id}>
+            <li key={c.partner.id} className="relative">
               <Link
                 to="/chat/$userId"
                 params={{ userId: c.partner.id }}
@@ -688,6 +689,7 @@ function HomePage() {
                   </span>
                 )}
               </Link>
+              <div className="pointer-events-none absolute left-3.5 top-3 h-13 w-13"><TwoFactorBadge userId={c.partner.id} /></div>
             </li>
           ))}
           {newPeople.length > 0 && (
@@ -696,7 +698,7 @@ function HomePage() {
             </li>
           )}
           {newPeople.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="relative">
               <Link
                 to="/chat/$userId"
                 params={{ userId: p.id }}
@@ -708,6 +710,7 @@ function HomePage() {
                   <p className="truncate text-sm text-muted-foreground">Start a conversation</p>
                 </div>
               </Link>
+              <div className="pointer-events-none absolute left-3.5 top-3 h-13 w-13"><TwoFactorBadge userId={p.id} /></div>
             </li>
           ))}
           {convos && filtered.length === 0 && newPeople.length === 0 && (
