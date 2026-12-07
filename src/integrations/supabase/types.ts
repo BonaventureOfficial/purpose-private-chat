@@ -199,6 +199,7 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           id: string
+          pq_public_key: string | null
           public_key: string | null
           updated_at: string
           username: string
@@ -208,6 +209,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id: string
+          pq_public_key?: string | null
           public_key?: string | null
           updated_at?: string
           username: string
@@ -216,6 +218,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          pq_public_key?: string | null
           public_key?: string | null
           updated_at?: string
           username?: string
@@ -236,6 +239,13 @@ export type Database = {
           avatar_url: string
           id: string
           username: string
+        }[]
+      }
+      get_verified_2fa_profiles: {
+        Args: { ids: string[] }
+        Returns: {
+          user_id: string
+          verified: boolean
         }[]
       }
       is_group_admin: {
