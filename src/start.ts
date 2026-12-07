@@ -1,6 +1,16 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { authorizationHeaders } from "./lib/auth-request";
+import { supabase } from "./integrations/supabase/client";
+
+// Protected server functions validate this bearer token again on the server.
+// Browser storage is never touched during SSR.
+const attachSupabaseAuth = createMiddleware({ type: "function" }).client(async ({ next }) => {
+  if (typeof window === "undefined") return next();
+  const { data } = await supabase.auth.getSession();
+  return next({ headers: authorizationHeaders(data.session?.access_token) });
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -26,4 +36,5 @@ const csrfMiddleware = createCsrfMiddleware({
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [errorMiddleware, csrfMiddleware],
+  functionMiddleware: [attachSupabaseAuth],
 }));

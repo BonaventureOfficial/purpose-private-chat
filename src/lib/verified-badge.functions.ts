@@ -9,7 +9,7 @@ export const getVerifiedBadge = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     setResponseHeader("Cache-Control", "no-store");
-    // Narrow pending RPC contract until the blocked additive migration generates types.
+    // Narrow RPC contract until generated database types include this function.
     // This uses the caller's RLS client, never privileged credentials.
     const client = context.supabase as unknown as {
       rpc(name: "get_verified_2fa_profiles", args: { ids: string[] }): Promise<{

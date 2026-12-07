@@ -10,7 +10,8 @@
 - [x] Verify case-insensitive username and voluntarily linked email sign-in with a real control account.
 - [x] Identify the stale published username-only form and clarify hybrid sign-in wording.
 - [ ] Publish the current app and recheck live hybrid sign-in (awaiting publication).
-- [ ] Apply the additive verified-factor medal RPC (blocked: Supabase authorization expired).
-- [x] Prepare profile-circle medals with an English touch message and fail-closed verification (hidden until the database RPC is applied).
+- [x] Apply the additive verified-factor medal RPC (confirmed run by the user in Supabase).
+- [x] Prepare profile-circle medals with an English touch message and fail-closed verification.
+- [x] Attach the current session bearer token to protected server-function requests so the medal RPC can authenticate after refresh.
 - [x] Test eligibility normalization and signed-out guards on desktop/mobile (9 tests pass; no browser errors).
-- [ ] Verify real medal activation/removal and authenticated tap display (blocked: Supabase reconnection and no available signed-in test session).
+- [ ] Verify real medal activation/removal and authenticated tap display (awaiting an available signed-in test session; Lovable cannot mint one for this external Supabase project).
