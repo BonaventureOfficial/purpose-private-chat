@@ -7,21 +7,27 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { getVerifiedBadge } from "@/lib/verified-badge.functions";
 import { cn } from "@/lib/utils";
 
-export function TwoFactorBadge({ userId, top = false }: { userId: string; top?: boolean }) {
+export function TwoFactorBadge({ userId, top = false, showShield = true }: { userId?: string | null; top?: boolean; showShield?: boolean }) {
   const [open, setOpen] = useState(false);
   const fetchBadge = useServerFn(getVerifiedBadge);
   const status = useQuery({
     queryKey: ["verified-2fa-medal", userId],
-    queryFn: () => fetchBadge({ data: { userId } }),
+    queryFn: () => {
+      if (!userId) return false;
+      return fetchBadge({ data: { userId } });
+    },
+    enabled: Boolean(userId),
     staleTime: 0,
     gcTime: 0,
     retry: false,
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
   });
-  if (status.data !== true || status.isError) return null;
+  const verified = status.data === true && !status.isError;
 
   return <>
+    <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 rounded-full", top ? "ring-4" : "ring-2", verified ? "ring-medal" : "ring-profile-unverified")} />
+    {verified && showShield && <>
     <Button type="button" variant="ghost" size="icon"
       aria-label="2FA Verified" title="2FA Verified"
       className={cn("pointer-events-auto absolute -right-1 z-10 h-7 w-7 rounded-full border-2 border-background bg-medal text-medal-foreground shadow-sm hover:bg-medal/90", top ? "-top-1" : "-bottom-1")}
@@ -41,5 +47,6 @@ export function TwoFactorBadge({ userId, top = false }: { userId: string; top?: 
         </DialogHeader>
       </DialogContent>
     </Dialog>
+    </>}
   </>;
 }

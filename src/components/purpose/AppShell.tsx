@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { BACKGROUNDS, isDarkBackground } from "@/lib/purpose";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/media";
+import { TwoFactorBadge } from "./TwoFactorBadge";
+import { myId } from "@/lib/chat";
 
 export function useBackground() {
   const [bg, setBg] = useState<string>(BACKGROUNDS[0]!.value);
@@ -21,6 +23,7 @@ export function useBackground() {
 
 export function AppShell({ header, children, bg }: { header: ReactNode; children: ReactNode; bg: string }) {
   const isDark = isDarkBackground(bg);
+  const [myUserId, setMyUserId] = useState<string | null>(null);
   const [myAvatar, setMyAvatar] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -34,6 +37,7 @@ export function AppShell({ header, children, bg }: { header: ReactNode; children
 
   useEffect(() => {
     let active = true;
+    void myId().then((id) => { if (active) setMyUserId(id); }).catch(() => {});
     void getMyProfile()
       .then((p) => {
         if (!active) return;
@@ -116,11 +120,14 @@ export function AppShell({ header, children, bg }: { header: ReactNode; children
           >
             <div className="flex h-8 w-12 items-center justify-center rounded-full transition-colors group-hover:bg-primary/10">
               {myAvatar ? (
+                <span className="relative h-6 w-6">
                 <img
                   src={myAvatar}
                   alt="Profile"
-                  className="h-6 w-6 rounded-full object-cover ring-1.5 ring-primary/40 shadow-xs"
+                  className="h-6 w-6 rounded-full object-cover shadow-xs"
                 />
+                <TwoFactorBadge userId={myUserId} showShield={false} />
+                </span>
               ) : (
                 <User className="h-5 w-5" />
               )}

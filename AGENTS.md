@@ -13,6 +13,7 @@
 
 - Two-factor authentication uses Supabase-managed TOTP enrollment and challenge verification; verified factors require aal2 on protected screens and data access, because a UI toggle alone cannot secure a session. Setup secrets remain transient and are never persisted by the app.
 - Profile medals read verified factors through a bounded, authenticated read-only RPC with required-MFA enforcement; never persist eligibility in profile metadata. Failed reads hide the medal, and opening its message revalidates eligibility to avoid trusting stale client state.
+- Render account-avatar status rings through TwoFactorBadge using the same authenticated eligibility query as the shield, so colors cannot diverge from verified-factor status; compact navigation avatars show the ring only to avoid nested controls.
 
 - MyPurpose's inactive catalogue is defined locally in its route, with semantic category tokens in the global stylesheet; it has no navigation or service calls until sub-apps are activated individually.
 

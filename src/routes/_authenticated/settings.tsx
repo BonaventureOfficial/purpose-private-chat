@@ -39,6 +39,7 @@ import { myId } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { TwoFactorSettings } from "@/components/purpose/TwoFactorSettings";
+import { TwoFactorBadge } from "@/components/purpose/TwoFactorBadge";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -238,14 +239,15 @@ function SettingsPage() {
                 <img
                   src={avatar}
                   alt={username}
-                  className="h-14 w-14 rounded-full object-cover ring-2 ring-primary/30 shadow-md"
+                  className="h-14 w-14 rounded-full object-cover shadow-md"
                 />
               ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary ring-2 ring-primary/30 shadow-md">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary shadow-md">
                   {username[0]?.toUpperCase()}
                 </div>
               )}
               <span className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-emerald-500 ring-2 ring-background shadow-xs" />
+              <TwoFactorBadge userId={userId} />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
@@ -481,7 +483,10 @@ function SettingsPage() {
       </div>
 
       {/* MODAL 1: 2FA */}
-      <TwoFactorSettings open={modalType === "2fa"} onClose={() => setModalType(null)} onStatus={setMfaEnabled} />
+      <TwoFactorSettings open={modalType === "2fa"} onClose={() => setModalType(null)} onStatus={(enabled) => {
+        setMfaEnabled(enabled);
+        void queryClient.invalidateQueries({ queryKey: ["verified-2fa-medal"] });
+      }} />
 
       {/* MODAL 2: Identity & Address */}
       <Dialog open={modalType === "identity"} onOpenChange={(o) => !o && setModalType(null)}>

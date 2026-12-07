@@ -750,13 +750,13 @@ function ChatPage() {
           <div className="flex items-center gap-2.5">
             <div className="relative shrink-0">
             {partner?.avatar_url ? (
-              <img src={partner.avatar_url} alt={name} className="h-9 w-9 rounded-full object-cover ring-1.5 ring-primary/30 shadow-xs" />
+              <img src={partner.avatar_url} alt={name} className="h-9 w-9 rounded-full object-cover shadow-xs" />
             ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground text-sm ring-1.5 ring-primary/30 shadow-xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground text-sm shadow-xs">
                 {name.slice(0, 1).toUpperCase()}
               </div>
             )}
-            {partner && <TwoFactorBadge userId={partner.id} />}
+            <TwoFactorBadge userId={partner?.id} />
             </div>
             <div>
               <p className="font-semibold text-sm leading-tight">{name}</p>

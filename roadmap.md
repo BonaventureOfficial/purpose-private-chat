@@ -15,3 +15,4 @@
 - [x] Attach the current session bearer token to protected server-function requests so the medal RPC can authenticate after refresh.
 - [x] Test eligibility normalization and signed-out guards on desktop/mobile (9 tests pass; no browser errors).
 - [ ] Verify real medal activation/removal and authenticated tap display (awaiting an available signed-in test session; Lovable cannot mint one for this external Supabase project).
+- [x] Apply yellow default profile circles and matching dark-navy circles/shields for verified 2FA; 10 existing tests pass and desktop/mobile visual fixtures verify both states and tap message (real-account check remains blocked above).

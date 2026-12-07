@@ -54,10 +54,10 @@ function Avatar({ p }: { p: PublicProfile }) {
           src={p.avatar_url}
           alt={p.username}
           onError={() => setError(true)}
-          className="h-13 w-13 rounded-full object-cover ring-2 ring-primary/25 shadow-xs"
+          className="h-13 w-13 rounded-full object-cover shadow-xs"
         />
       ) : (
-        <div className="flex h-13 w-13 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary ring-2 ring-primary/25 shadow-xs">
+        <div className="flex h-13 w-13 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary shadow-xs">
           {p.username[0]?.toUpperCase()}
         </div>
       )}

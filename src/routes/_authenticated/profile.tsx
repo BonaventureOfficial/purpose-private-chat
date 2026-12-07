@@ -98,21 +98,21 @@ function ProfilePage() {
       }
     >
       <div className="mx-auto flex max-w-2xl flex-col items-center px-4 py-12">
-        <div className="relative">
+        <div className="relative h-32 w-32">
         <button
           onClick={() => fileRef.current?.click()}
           disabled={busy}
           aria-label="Change profile photo"
-          className="group relative transition-transform active:scale-95"
+           className="group relative block h-full w-full transition-transform active:scale-95"
         >
           {avatar ? (
             <img
               src={avatar}
               alt={name}
-              className="h-32 w-32 rounded-full object-cover ring-4 ring-primary/25 shadow-xl transition-all group-hover:ring-primary/40"
+              className="h-32 w-32 rounded-full object-cover shadow-xl transition-all"
             />
           ) : (
-            <div className="flex h-32 w-32 items-center justify-center rounded-full bg-primary text-5xl font-bold text-primary-foreground ring-4 ring-primary/25 shadow-xl transition-all group-hover:ring-primary/40">
+            <div className="flex h-32 w-32 items-center justify-center rounded-full bg-primary text-5xl font-bold text-primary-foreground shadow-xl transition-all">
               {name[0]?.toUpperCase()}
             </div>
           )}
@@ -120,7 +120,7 @@ function ProfilePage() {
             <Camera className="h-4 w-4" />
           </span>
         </button>
-        {userId && <TwoFactorBadge userId={userId} top />}
+        <TwoFactorBadge userId={userId} top />
         </div>
         <input
           ref={fileRef}
